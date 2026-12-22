@@ -10,6 +10,7 @@ import type { GroupDetails } from '../core/models/group';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { toDay, today } from '../core/utils/day.util';
 import { JournalService } from '../journal/journal.service';
+import { LogDraftService } from '../journal/log-draft.service';
 import { LogPage } from '../journal/log/log.page';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
 import { PeopleService } from '../people/people.service';
@@ -183,6 +184,30 @@ describe('groups', () => {
     expect(people.find(dad.id)?.kind).toBe('context');
   });
 
+  it('can still be changed with one person left', async () => {
+    const { id } = await groups.add(parents());
+    await people.remove(dad.id);
+    const page = open(GroupFormPage, { groupId: id });
+    page.name.set('Mom');
+    expect(page.canSave()).toBe(true);
+    await page.save();
+    expect(groups.find(id)).toMatchObject({ name: 'Mom', memberIds: [mom.id] });
+  });
+
+  it('leave out news of paused members, even through someone else', async () => {
+    const group = await groups.add(parents());
+    await people.connect({
+      fromId: mom.id,
+      toId: dad.id,
+      type: 'spouse',
+      label: '',
+      reverseLabel: '',
+    });
+    await journal.addThread({ personId: dad.id, kind: 'theirs', title: 'Knee', day: null });
+    await people.update(dad.id, { ...dad, paused: true });
+    expect(people.newsAroundGroup(group)).toEqual([]);
+  });
+
   it('need a name and two people who are not in another group', async () => {
     await expect(groups.add(parents({ name: ' ' }))).rejects.toThrow('needs a name');
     await expect(groups.add(parents({ memberIds: [mom.id] }))).rejects.toThrow('two people');
@@ -215,6 +240,40 @@ describe('groups', () => {
     await edit.remove();
     expect(groups.groups()).toEqual([]);
     expect(people.people()).toHaveLength(2);
+  });
+
+  it("logging from a group brings back the group's own unfinished note only", async () => {
+    const group = await groups.add(parents());
+    const write = async (inputs: Record<string, string>, note: string): Promise<LogPage> => {
+      const page = open(LogPage, inputs);
+      await vi.waitFor(() => {
+        expect(page.personIds()).not.toEqual([]);
+        expect(page.canSave()).toBe(true);
+      });
+      if (note) {
+        page.note.set(note);
+        page.ionViewWillLeave();
+        await vi.waitFor(async () => {
+          expect((await TestBed.inject(LogDraftService).find(null))?.details.note).toBe(note);
+        });
+      }
+      return page;
+    };
+    await write({ person: mom.id }, 'About Mom');
+    const forGroup = await write({ group: group.id }, '');
+    expect([forGroup.note(), forGroup.personIds()]).toEqual(['', [mom.id, dad.id]]);
+    await write({ group: group.id }, 'About both');
+    expect((await write({ group: group.id }, '')).note()).toBe('About both');
+    expect((await write({ person: mom.id }, '')).note()).toBe('About Mom');
+
+    // Deleting someone deletes what was only about them.
+    await people.remove(mom.id);
+    const drafts = TestBed.inject(LogDraftService);
+    expect(await drafts.find({ kind: 'person', id: mom.id })).toBeNull();
+    expect((await drafts.find(null))?.details).toMatchObject({
+      note: 'About both',
+      personIds: [dad.id],
+    });
   });
 
   it('logging from a group starts with everyone and returns to it', async () => {

@@ -18,6 +18,7 @@ import { STORAGE_ENGINE } from '../core/data/storage-engine';
 const nav = { navigateBack: vi.fn(), navigateRoot: vi.fn() };
 const storage = {
   listPeople: () => Promise.resolve([]),
+  getMeta: () => Promise.resolve(undefined),
   putGroup: () => Promise.resolve(),
   deleteGroup: () => Promise.resolve(),
   listRelationships: () => Promise.resolve([]),
@@ -184,11 +185,12 @@ describe('people pages', () => {
 
   it('form never saves a birth year nobody entered', async () => {
     const page = open(PersonFormPage, sam.id);
-    page.yearUnknown.set(false);
+    page.changeYearUnknown(false);
+    expect(page.birthday()).toBe('');
     await page.save();
     expect(people.find(sam.id)?.birthday).toBe('--03-03');
     const edited = open(PersonFormPage, sam.id);
-    edited.yearUnknown.set(false);
+    edited.changeYearUnknown(false);
     edited.changeBirthday('1988-03-03');
     await edited.save();
     expect(people.find(sam.id)?.birthday).toBe('1988-03-03');

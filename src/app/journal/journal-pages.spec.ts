@@ -115,6 +115,8 @@ describe('journal pages', () => {
     const mum = await people.add(newPersonDetails('Mum', 'keepInTouch'));
     const aboutSam = await open(LogPage, { person: sam.id });
     aboutSam.note.set('About Sam');
+    const theo = await people.add(newPersonDetails('Theo', 'keepInTouch'));
+    aboutSam.personIds.set([sam.id, theo.id]);
     aboutSam.ionViewWillLeave();
     const aboutMum = await open(LogPage, { person: mum.id });
     expect([aboutMum.note(), aboutMum.personIds()]).toEqual(['', [mum.id]]);

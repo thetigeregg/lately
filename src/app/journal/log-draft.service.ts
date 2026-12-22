@@ -4,8 +4,16 @@ import type { InteractionDetails, ThreadDetails } from '../core/models/journal';
 
 const DRAFTS_KEY = 'logDraft';
 
+/** The person or group whose "Log contact" was tapped. */
+export interface LogTarget {
+  kind: 'person' | 'group';
+  id: string;
+}
+
 export interface LogDraft {
   id: string;
+  /** Missing or null if it was started for nobody in particular. */
+  startedFor?: LogTarget | null;
   details: InteractionDetails;
   threads: ThreadDetails[];
 }
@@ -18,20 +26,21 @@ export class LogDraftService {
   private stored: Promise<LogDraft[]> | null = null;
 
   /**
-   * The newest draft or, given who the entry is for, the newest about only
+   * The newest draft or, given who the entry is for, the newest started for
    * them, so logging one person never opens a note about another.
    */
-  async find(personIds: readonly string[]): Promise<LogDraft | null> {
-    const drafts = await this.drafts();
+  async find(startedFor: LogTarget | null): Promise<LogDraft | null> {
+    const newestFirst = [...(await this.drafts())].reverse();
+    if (!startedFor) {
+      return newestFirst.at(0) ?? null;
+    }
+    const { kind, id } = startedFor;
+    const isAbout = ({ details: { personIds } }: LogDraft): boolean =>
+      kind === 'person' && personIds.length === 1 && personIds[0] === id;
     return (
-      [...drafts]
-        .reverse()
-        .find(
-          ({ details }) =>
-            personIds.length === 0 ||
-            (details.personIds.length > 0 &&
-              details.personIds.every((id) => personIds.includes(id)))
-        ) ?? null
+      newestFirst.find(
+        (draft) => (draft.startedFor?.kind === kind && draft.startedFor.id === id) || isAbout(draft)
+      ) ?? null
     );
   }
 
@@ -47,6 +56,27 @@ export class LogDraftService {
     if (remove(drafts, id)) {
       await this.write(drafts);
     }
+  }
+
+  /**
+   * Part of deleting a person: call inside that transaction. Notes about only
+   * them go too; others are kept without them.
+   */
+  async removePersonFromStorage(personId: string): Promise<void> {
+    const drafts = await this.read();
+    const remaining = drafts.flatMap((draft) => {
+      const personIds = draft.details.personIds.filter((id) => id !== personId);
+      const threads = draft.threads.map((thread) =>
+        thread.personId === personId ? { ...thread, personId: '' } : thread
+      );
+      return personIds.length === 0 && draft.details.personIds.length > 0
+        ? []
+        : [{ ...draft, details: { ...draft.details, personIds }, threads }];
+    });
+    if (drafts.length > 0) {
+      await this.write(remaining);
+    }
+    this.stored = null;
   }
 
   /** Discards all of them. */

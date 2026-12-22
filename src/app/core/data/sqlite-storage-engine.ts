@@ -56,8 +56,11 @@ export class SqliteStorageEngine implements StorageEngine {
             return result;
           } catch (error: unknown) {
             await this.connection.rollbackTransaction().catch((rollbackError: unknown) => {
-              console.error(rollbackError);
-              this.stuck = true;
+              // SQLite already undid it itself, as when the phone is full.
+              if (!/no transaction is active/i.test(String(rollbackError))) {
+                console.error(rollbackError);
+                this.stuck = true;
+              }
             });
             throw error;
           }

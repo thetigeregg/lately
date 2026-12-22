@@ -6,6 +6,7 @@ import { GroupsService } from '../groups/groups.service';
 import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
 import type { Group } from '../core/models/group';
 import type { NewsItem, ReminderContext } from '../today/today-planner';
+import { LogDraftService } from '../journal/log-draft.service';
 import { JournalService } from '../journal/journal.service';
 import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
 import {
@@ -35,6 +36,7 @@ export class PeopleService {
   private readonly storage = inject(STORAGE_ENGINE);
   private readonly journal = inject(JournalService);
   private readonly groups = inject(GroupsService);
+  private readonly drafts = inject(LogDraftService);
   private readonly allPeople = signal<readonly Person[]>([]);
   private readonly relationships = signal<readonly Relationship[]>([]);
 
@@ -159,7 +161,10 @@ export class PeopleService {
     const own = news.flatMap(({ person, items }) =>
       items.filter(({ about }) => !about).map((item) => ({ ...item, about: person.name }))
     );
-    const connected = news.flatMap(({ items }) => items.filter(({ about }) => about));
+    const paused = this.membersOf(group).filter((person) => person.paused);
+    const connected = news.flatMap(({ items }) =>
+      items.filter(({ about, thread }) => about && !paused.some(({ id }) => id === thread.personId))
+    );
     // Members are often connected to each other, or to the same people.
     const byThread = new Map<string, NewsItem>();
     for (const item of [...own, ...connected]) {
@@ -248,11 +253,12 @@ export class PeopleService {
   async remove(id: string): Promise<void> {
     const theirs = this.relationships().filter((r) => r.fromId === id || r.toId === id);
     await this.storage.runInTransaction(
-      ['people', 'relationships', 'personGroups', 'threads', 'interactions'],
+      ['people', 'relationships', 'personGroups', 'threads', 'interactions', 'meta'],
       async () => {
         await this.storage.deletePerson(id);
         await this.journal.deletePersonFromStorage(id);
         await this.groups.removePersonFromStorage(id);
+        await this.drafts.removePersonFromStorage(id);
         for (const relationship of theirs) {
           await this.storage.deleteRelationship(relationship.id);
         }

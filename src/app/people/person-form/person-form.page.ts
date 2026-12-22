@@ -123,8 +123,8 @@ export class PersonFormPage implements OnInit {
   readonly facts = signal('');
   readonly birthday = signal('');
   readonly yearUnknown = signal(false);
-  /** Set while the date still has the year this page made up. */
-  private readonly yearMadeUp = signal(false);
+  /** The saved birthday, if it has no year and hasn't been changed here. */
+  private readonly savedWithoutYear = signal<string | null>(null);
   readonly location = signal('');
   readonly preferredContact = signal<ContactMethod | null>(null);
   readonly saving = signal(false);
@@ -150,7 +150,7 @@ export class PersonFormPage implements OnInit {
     this.paused.set(person.paused);
     this.facts.set(person.facts);
     this.yearUnknown.set(person.birthday?.startsWith('--') ?? false);
-    this.yearMadeUp.set(this.yearUnknown());
+    this.savedWithoutYear.set(this.yearUnknown() ? person.birthday : null);
     this.birthday.set((person.birthday ?? '').replace(/^--/, `${PLACEHOLDER_YEAR}-`));
     this.location.set(person.location);
     this.preferredContact.set(person.preferredContact);
@@ -158,7 +158,15 @@ export class PersonFormPage implements OnInit {
 
   changeBirthday(birthday: string): void {
     this.birthday.set(birthday);
-    this.yearMadeUp.set(false);
+    this.savedWithoutYear.set(null);
+  }
+
+  /** The year shown was made up, so the date has to be chosen to have one. */
+  changeYearUnknown(yearUnknown: boolean): void {
+    this.yearUnknown.set(yearUnknown);
+    if (!yearUnknown && this.savedWithoutYear()) {
+      this.birthday.set('');
+    }
   }
 
   async save(): Promise<void> {
@@ -198,7 +206,6 @@ export class PersonFormPage implements OnInit {
 
   private details(): PersonDetails {
     const birthday = this.birthday();
-    const yearUnknown = this.yearUnknown() || this.yearMadeUp();
     return {
       name: this.name(),
       kind: this.keepInTouch() ? 'keepInTouch' : 'context',
@@ -207,7 +214,11 @@ export class PersonFormPage implements OnInit {
       paused: this.paused(),
       remindSeparately: this.remindSeparately(),
       facts: this.facts().trim(),
-      birthday: birthday ? (yearUnknown ? `--${birthday.slice(5)}` : birthday) : null,
+      birthday: birthday
+        ? this.yearUnknown()
+          ? `--${birthday.slice(5)}`
+          : birthday
+        : this.savedWithoutYear(),
       location: this.location().trim(),
       preferredContact: this.preferredContact(),
     };

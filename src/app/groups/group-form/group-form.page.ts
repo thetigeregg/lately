@@ -89,7 +89,7 @@ export class GroupFormPage implements OnInit {
   readonly canSave = computed(
     () =>
       this.name().trim().length > 0 &&
-      this.memberIds().length >= 2 &&
+      this.memberIds().length >= this.groups.minMembers(this.groupId()) &&
       this.rhythmDays() !== null &&
       !this.saving()
   );

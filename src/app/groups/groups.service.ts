@@ -33,6 +33,11 @@ export class GroupsService {
     return this.allGroups().find((group) => group.memberIds.includes(personId));
   }
 
+  /** Two, unless one is all that's left of an existing group. */
+  minMembers(id?: string): number {
+    return Math.min(2, this.find(id ?? '')?.memberIds.length ?? 2);
+  }
+
   async add(details: GroupDetails): Promise<Group> {
     const now = new Date().toISOString();
     const group: Group = {
@@ -105,7 +110,7 @@ export class GroupsService {
     if (!name) {
       throw new Error('A group needs a name.');
     }
-    if (details.memberIds.length < 2) {
+    if (details.memberIds.length < this.minMembers(id)) {
       throw new Error('A group needs at least two people.');
     }
     if (details.memberIds.some((member) => (this.groupOf(member)?.id ?? id) !== id)) {

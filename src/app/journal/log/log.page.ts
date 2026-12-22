@@ -38,7 +38,7 @@ import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
 import { PeopleService } from '../../people/people.service';
 import { JournalService } from '../journal.service';
-import { LogDraftService, type LogDraft } from '../log-draft.service';
+import { LogDraftService, type LogDraft, type LogTarget } from '../log-draft.service';
 
 const DRAFT_DELAY_MS = 400;
 
@@ -100,6 +100,7 @@ export class LogPage {
   readonly saving = signal(false);
   private readonly ready = signal(false);
   private draftId = crypto.randomUUID() as string;
+  private startedFor: LogTarget | null = null;
   /** Who the page was last set up for, and on which day. */
   private openedFor: string | null = null;
   private openedOn = today();
@@ -162,7 +163,7 @@ export class LogPage {
       this.show(existing, []);
     } else {
       this.startOver();
-      const draft = await this.drafts.find(this.startWith()).catch(() => null);
+      const draft = await this.drafts.find(this.startedFor).catch(() => null);
       if (target !== this.openedFor) {
         return;
       }
@@ -274,19 +275,19 @@ export class LogPage {
     await this.nav.navigateBack(personId ? ['/tabs/people', personId] : '/tabs/people');
   }
 
-  /** Who the link that opened this page is for, or nobody in particular. */
-  private startWith(): string[] {
-    const person = this.person();
-    const group = this.groups.find(this.group() ?? '');
-    return group?.memberIds ?? (person && this.peopleService.find(person) ? [person] : []);
-  }
-
   private startOver(): void {
+    const group = this.groups.find(this.group() ?? '');
+    const person = this.peopleService.find(this.person() ?? '');
     this.draftId = crypto.randomUUID();
+    this.startedFor = group
+      ? { kind: 'group', id: group.id }
+      : person
+        ? { kind: 'person', id: person.id }
+        : null;
     this.openedOn = today();
     this.show(
       {
-        personIds: this.startWith(),
+        personIds: group?.memberIds ?? (person ? [person.id] : []),
         method: 'call',
         day: this.openedOn,
         catchUp: true,
@@ -297,8 +298,9 @@ export class LogPage {
     this.draftRestored.set(false);
   }
 
-  private restore({ id, details, threads }: LogDraft): void {
+  private restore({ id, startedFor, details, threads }: LogDraft): void {
     this.draftId = id;
+    this.startedFor = startedFor ?? null;
     const exists = (id: string): boolean => this.peopleService.find(id) !== undefined;
     this.show(
       { ...details, personIds: details.personIds.filter(exists) },
@@ -323,7 +325,7 @@ export class LogPage {
     }
     const state = this.state();
     const keeping = hasContent(state)
-      ? this.drafts.save({ ...state, id: this.draftId })
+      ? this.drafts.save({ ...state, id: this.draftId, startedFor: this.startedFor })
       : this.drafts.discard(this.draftId);
     keeping.catch((error: unknown) => {
       console.error('Draft not saved', error);

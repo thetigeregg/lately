@@ -1,7 +1,14 @@
+/** The same object can have its keys in another order after it's loaded again. */
+function sortedKeys(_key: string, value: unknown): unknown {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : value;
+}
+
 /** A short text that changes when `value` does. For noticing changes, not for security. */
 export function fingerprint(value: unknown): string {
   // cyrb53: https://github.com/bryc/code/blob/master/jshash/experimental/cyrb53.js
-  const text = JSON.stringify(value);
+  const text = JSON.stringify(value, sortedKeys);
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;
   for (let index = 0; index < text.length; index++) {

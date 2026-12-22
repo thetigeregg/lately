@@ -125,7 +125,7 @@ describe('BackupService', () => {
     expect(journal.history(ninaId)).toMatchObject([{ note: 'New job' }]);
     expect(journal.openThreads(ninaId)).toMatchObject([{ title: 'Interview' }]);
     expect(settings.settings().nudges.maxPeople).toBe(4);
-    expect(await TestBed.inject(LogDraftService).find([])).toBeNull();
+    expect(await TestBed.inject(LogDraftService).find(null)).toBeNull();
     expect(backups.lastBackup()).toBe(madeAt);
     expect(backups.isDue(inDays(400))).toBe(false);
     expect(restart).not.toHaveBeenCalled();
@@ -192,6 +192,14 @@ describe('BackupService', () => {
     await people.setReminder(ninaId, { skippedOn: today() });
     expect(backups.isDue(inDays(29))).toBe(false);
     expect(backups.isDue(inDays(30))).toBe(true);
+  });
+
+  it('ignores the order things are kept in, which changes on loading', async () => {
+    const { birthday, ...rest } = newPersonDetails('Nina', 'keepInTouch');
+    await people.add({ ...rest, birthday });
+    await savedFile();
+    await Promise.all([people.load(), backups.load()]);
+    expect(backups.isDue(inDays(60))).toBe(false);
   });
 
   it('notices removed connections, deletions, and changed settings', async () => {

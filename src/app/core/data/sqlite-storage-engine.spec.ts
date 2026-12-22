@@ -105,8 +105,12 @@ class InProcessSqliteConnection implements SqliteConnection {
   }
 
   rollbackTransaction(): Promise<void> {
-    this.db.run('ROLLBACK');
-    return Promise.resolve();
+    try {
+      this.db.run('ROLLBACK');
+      return Promise.resolve();
+    } catch (error: unknown) {
+      return Promise.reject(toError(error));
+    }
   }
 
   close(): Promise<void> {
@@ -138,6 +142,19 @@ describeStorageEngineContract('SqliteStorageEngine', async () => {
 });
 
 describe('SqliteStorageEngine after a failed rollback', () => {
+  it('goes on if SQLite had already undone it, as when the phone is full', async () => {
+    const connection = await InProcessSqliteConnection.create();
+    const engine = new SqliteStorageEngine(connection);
+    const full = async (): Promise<never> => {
+      await connection.rollbackTransaction();
+      throw new Error('database or disk is full');
+    };
+    await expect(engine.runInTransaction(['meta'], full)).rejects.toThrow('full');
+    await engine.putMeta({ key: 'a', value: '1' });
+    expect(await engine.getMeta('a')).toMatchObject({ value: '1' });
+    await connection.close();
+  });
+
   it("refuses to go on, since later saves wouldn't last", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const connection = await InProcessSqliteConnection.create();
