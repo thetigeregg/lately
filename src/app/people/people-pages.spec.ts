@@ -68,7 +68,6 @@ describe('people pages', () => {
     sam = await people.add({
       ...newPersonDetails('Sam', 'keepInTouch'),
       birthday: '--03-03',
-      phone: '(555) 010-0000',
     });
   });
 
@@ -97,10 +96,7 @@ describe('people pages', () => {
 
   it('person page shows only filled-in details', () => {
     const page = open(PersonPage, sam.id);
-    expect(page.details()).toEqual([
-      { label: 'Birthday', value: 'March 3' },
-      { label: 'Phone', value: '(555) 010-0000' },
-    ]);
+    expect(page.details()).toEqual([{ label: 'Birthday', value: 'March 3' }]);
   });
 
   it('person page removes a connection only when confirmed', async () => {

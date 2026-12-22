@@ -73,7 +73,6 @@ export class PersonFormPage implements OnInit {
   readonly yearUnknown = signal(false);
   readonly location = signal('');
   readonly preferredContact = signal<ContactMethod | null>(null);
-  readonly phone = signal('');
   readonly saving = signal(false);
   readonly canSave = computed(() => this.name().trim().length > 0 && !this.saving());
 
@@ -90,7 +89,6 @@ export class PersonFormPage implements OnInit {
     this.birthday.set((person.birthday ?? '').replace(/^--/, `${PLACEHOLDER_YEAR}-`));
     this.location.set(person.location);
     this.preferredContact.set(person.preferredContact);
-    this.phone.set(person.phone);
   }
 
   async save(): Promise<void> {
@@ -137,7 +135,6 @@ export class PersonFormPage implements OnInit {
       birthday: birthday ? (this.yearUnknown() ? `--${birthday.slice(5)}` : birthday) : null,
       location: this.location().trim(),
       preferredContact: this.preferredContact(),
-      phone: this.phone().trim(),
     };
   }
 }

@@ -1,7 +1,14 @@
 /** `context` people matter to someone else's story and are never nudged (SPEC.md → People). */
 export type PersonKind = 'keepInTouch' | 'context';
 
+/** `text` covers any messaging app, and is shown as "message". */
 export type ContactMethod = 'call' | 'text' | 'visit';
+
+export const CONTACT_METHOD_LABELS: Record<ContactMethod, string> = {
+  call: 'Call',
+  text: 'Message',
+  visit: 'Visit',
+};
 
 export interface Person {
   id: string;
@@ -10,7 +17,6 @@ export interface Person {
   /** `YYYY-MM-DD`, or `--MM-DD` when the year isn't known. */
   birthday: string | null;
   location: string;
-  phone: string;
   preferredContact: ContactMethod | null;
   /** Lasting facts: gift ideas, allergies, touchy subjects. */
   facts: string;
@@ -27,7 +33,6 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     kind,
     birthday: null,
     location: '',
-    phone: '',
     preferredContact: null,
     facts: '',
   };

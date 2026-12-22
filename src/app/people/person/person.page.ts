@@ -14,6 +14,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
+import { CONTACT_METHOD_LABELS } from '../../core/models/person';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { JournalService } from '../../journal/journal.service';
@@ -45,6 +46,7 @@ export class PersonPage {
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly journal = inject(JournalService);
 
+  readonly methodLabels = CONTACT_METHOD_LABELS;
   readonly formatDay = formatDay;
   readonly relativeDay = relativeDay;
 
@@ -79,13 +81,15 @@ export class PersonPage {
       { label: 'Good to know', value: person.facts },
       { label: 'Birthday', value: person.birthday ? formatDay(person.birthday) : '' },
       { label: 'Lives in', value: person.location },
-      { label: 'Prefers', value: person.preferredContact ?? '' },
-      { label: 'Phone', value: person.phone },
+      {
+        label: 'Prefers',
+        value: person.preferredContact ? CONTACT_METHOD_LABELS[person.preferredContact] : '',
+      },
     ].filter((detail) => detail.value);
   });
 
   describe({ method, catchUp, personIds }: Interaction): string {
-    const what = { call: 'Call', visit: 'Visit', text: catchUp ? 'Text' : 'Quick text' }[method];
+    const what = method === 'text' && !catchUp ? 'Quick message' : CONTACT_METHOD_LABELS[method];
     const others = personIds
       .filter((id) => id !== this.id())
       .flatMap((id) => this.people.find(id)?.name ?? []);

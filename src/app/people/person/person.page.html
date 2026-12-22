@@ -25,7 +25,7 @@
     </div>
     <p class="list-note">
       @if (lastCatchUp(); as last) {
-        Last caught up {{ relativeDay(last.day) }} ({{ last.method }})
+        Last caught up {{ relativeDay(last.day) }} ({{ methodLabels[last.method].toLowerCase() }})
       } @else {
         No catch-ups logged yet
       }

@@ -44,13 +44,13 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - Anyone can be switched between types at any time without losing data.
 - Context people stay out of the main list, but appear in search and on connected people's pages.
 
-**Person details** (all optional except name): birthday, location/time zone, contact info, preferred way to connect, and lasting facts such as gift ideas, allergies, or touchy subjects.
+**Person details** (all optional except name): birthday, location/time zone, preferred way to connect, and lasting facts such as gift ideas, allergies, or touchy subjects.
 
 ### iPhone Contacts
 
 - A person can be linked to an iPhone contact, either by importing chosen contacts or by matching someone already in the app. Never a bulk import.
 - Linking is optional; context people often won't have a contact.
-- Name, phone, and birthday are pulled from the linked contact.
+- Name and birthday are pulled from the linked contact.
 - Birthday can be overridden in the app. The override wins and doesn't change the contact.
 
 ## Relationships
@@ -78,11 +78,11 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 
 ## Capture
 
-- Records who, how (call, text, or visit), when, and an optional note.
+- Records who, how (call, message on any platform, or visit), when, and an optional note.
 - One free-form note, typed or dictated with the iPhone keyboard. Not a form.
 - While writing or afterward, I can add threads and people from the note in a tap or two, with an optional date.
 - Can be logged with no note at all, and backdated.
-- Calls and visits reset the clock. For texts, I choose between a real catch-up (resets) and a quick hello (doesn't).
+- Calls and visits reset the clock. For messages, I choose between a real catch-up (resets) and a quick hello (doesn't).
 - The original note is always kept.
 
 ## Nudges
@@ -92,7 +92,7 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 - Default: one or two people, twice a week _(proposed)_.
 - Birthdays and dated threads can trigger nudges outside the normal rhythm _(proposed)_.
 - Each nudge offers: log it, snooze, or skip. People can also be paused.
-- After repeated dismissals, suggest a smaller step (text instead of call) or a slower rhythm.
+- After repeated dismissals, suggest a smaller step (message instead of call) or a slower rhythm.
 
 ## Screens
 
