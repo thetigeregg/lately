@@ -2,10 +2,10 @@
 
 Every merge to `main` runs `.github/workflows/release.yml`, which:
 
-1. Bumps the version from the Conventional Commits since the last tag, updates `CHANGELOG.md`, and pushes the release commit and tag.
+1. Runs the linter and tests, then bumps the version from the Conventional Commits since the last tag, updates `CHANGELOG.md`, and pushes the release commit and tag.
 2. If the app itself changed since the last upload (not just docs, CI, or tooling), builds **App PROD** with fastlane (`ios/fastlane/`) and uploads it to TestFlight. The build number is one more than the latest there, and the uploaded commit is tagged `testflight/<build number>`.
 
-Run the workflow by hand (**Actions → Release → Run workflow**) to build the current `main` again, for example after fixing a signing problem.
+Run the workflow by hand (**Actions → Release → Run workflow**) to build the current `main` again without a new version, for example after fixing a signing problem.
 
 Lately and Lately Dev are separate apps with separate data. To move over, save a backup in Lately Dev and restore it in Lately.
 

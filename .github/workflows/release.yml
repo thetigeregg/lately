@@ -1,8 +1,9 @@
 name: Release
 
 # Every merge to main bumps the version from its Conventional Commits, tags
-# it, and ships app changes to TestFlight (docs/RELEASES.md). A manual run rebuilds the
-# current main for TestFlight, such as after a signing problem.
+# it, and ships app changes to TestFlight (docs/RELEASES.md). A manual run
+# builds the current main again without a new version, such as after a signing
+# problem.
 
 on:
   push:
@@ -13,50 +14,94 @@ on:
 permissions:
   contents: read
 
-# Runs queue rather than overlap. A queued run that GitHub replaces with a
-# newer one is fine: every run releases the latest main.
+# Runs queue rather than overlap. GitHub replaces a queued run with a newer
+# one, which is fine for merges (every run releases the latest main) but would
+# drop a build asked for by hand, so those run on their own.
 concurrency:
-  group: lately-release
+  group: lately-release-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
   cancel-in-progress: false
 
 jobs:
+  # Merges aren't tested together before they land, and a private repo can't
+  # require it.
+  verify:
+    name: Verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Note the commit
+        id: verified
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Script tests
+        run: npm run test:scripts
+
+    outputs:
+      sha: ${{ steps.verified.outputs.sha }}
+
   release:
     name: Bump Version and Tag
-    # Only main is released. Commits pushed with GITHUB_TOKEN start no
-    # workflows, so the release commit doesn't release itself.
-    if: github.ref == 'refs/heads/main'
+    needs: verify
+    # Commits pushed with GITHUB_TOKEN start no workflows, so the release
+    # commit doesn't release itself.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     outputs:
       tag: ${{ steps.version.outputs.tag }}
-      release_sha: ${{ steps.push.outputs.release_sha }}
+      release_sha: ${{ github.event_name == 'push' && steps.push.outputs.release_sha || needs.verify.outputs.sha }}
       # true only when this run pushed a new release commit and tag.
       released: ${{ steps.push.outputs.released }}
       app_changed: ${{ steps.changes.outputs.app_changed }}
     steps:
-      # The latest main, not the triggering commit: merges that landed while
-      # this run was queued are released together.
+      # The main that was verified, not the triggering commit: merges that
+      # landed while this run was queued are released together.
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.verify.outputs.sha }}
           fetch-depth: 0
           # Only the push below gets the token, not what npm runs.
           persist-credentials: false
 
       # macOS minutes are scarce in a private repo, so docs, CI, and tooling
       # changes are released without a TestFlight build. Compared with the last
-      # upload, not the last release, so a failed upload is made up for.
+      # upload, not the last release, so a failed upload is made up for. Every
+      # release changes the lockfile's own version, which doesn't count.
       - name: Check for app changes
         id: changes
         run: |
           set -euo pipefail
+          packages() {
+            git show "$1:package-lock.json" | jq -S 'del(.version, .packages[""].version)'
+          }
           app_changed=true
           if last=$(git describe --tags --abbrev=0 --match 'testflight/*' 2>/dev/null) &&
-            git diff --quiet "$last" HEAD -- \
-              src public ios capacitor.config.ts angular.json package-lock.json
+            git diff --quiet "$last" HEAD -- src public ios capacitor.config.ts angular.json &&
+            [ "$(packages "$last")" = "$(packages HEAD)" ]
           then
             app_changed=false
           fi
@@ -72,10 +117,12 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Bump version and changelog (Conventional Commits)
+        if: github.event_name == 'push'
         id: version
         run: npm exec -- devx release version
 
       - name: Commit, tag, and push release
+        if: github.event_name == 'push'
         id: push
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
