@@ -96,7 +96,10 @@ describe('people pages', () => {
 
   it('person page shows only filled-in details', () => {
     const page = open(PersonPage, sam.id);
-    expect(page.details()).toEqual([{ label: 'Birthday', value: 'March 3' }]);
+    expect(page.details()).toEqual([
+      { label: 'Keep in touch', value: 'Monthly' },
+      { label: 'Birthday', value: 'March 3' },
+    ]);
   });
 
   it('person page removes a connection only when confirmed', async () => {
@@ -143,6 +146,19 @@ describe('people pages', () => {
     expect(alerts.create).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
     expect(nav.navigateBack).not.toHaveBeenCalled();
     expect(page.canSave()).toBe(true);
+  });
+
+  it('form saves a custom rhythm, and needs a whole number of days', async () => {
+    const page = open(PersonFormPage, sam.id);
+    page.rhythm.set(page.customRhythm);
+    page.customDays.set(null);
+    expect(page.canSave()).toBe(false);
+    page.customDays.set(45);
+    page.paused.set(true);
+    await page.save();
+    expect(people.find(sam.id)).toMatchObject({ rhythmDays: 45, paused: true });
+    expect(open(PersonFormPage, sam.id).customDays()).toBe(45);
+    expect(open(PersonPage, sam.id).details()[0].value).toBe('Every 45 days (reminders paused)');
   });
 
   it('form deletes a person when confirmed', async () => {

@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import type { NewsItem } from '../today/today-planner';
 import { JournalService } from '../journal/journal.service';
-import type { Person, PersonDetails } from '../core/models/person';
+import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
 import {
   ME_ID,
   connectionFor,
@@ -42,7 +43,7 @@ export class PeopleService {
 
   /** Must finish before the app shows people (main.ts). */
   async load(): Promise<void> {
-    this.allPeople.set(await this.storage.listPeople());
+    this.allPeople.set((await this.storage.listPeople()).map(withDefaults));
     this.relationships.set(await this.storage.listRelationships());
   }
 
@@ -54,6 +55,45 @@ export class PeopleService {
   search(query: string): Person[] {
     const wanted = searchable(query);
     return this.people().filter((person) => searchable(person.name).includes(wanted));
+  }
+
+  /** Their name, with who they are to someone else for context people: "Leo, Nina's child". */
+  describe(person: Person): string {
+    if (person.kind === 'keepInTouch') {
+      return person.name;
+    }
+    const link = this.connectionsOf(person.id).find((connection) => connection.person);
+    const role =
+      link?.person &&
+      this.connectionsOf(link.person.id).find((c) => c.relationshipId === link.relationshipId)
+        ?.role;
+    return link && role ? `${person.name}, ${link.name}'s ${role}` : person.name;
+  }
+
+  /** What's going on with them, then with the people connected to them. */
+  newsAround(personId: string): NewsItem[] {
+    const newsOf = (id: string, about: string): NewsItem[] =>
+      this.journal
+        .openThreads(id)
+        .filter((thread) => thread.kind === 'theirs')
+        .map((thread) => ({ thread, about }));
+    const seen = new Set<string>();
+    const connected = this.connectionsOf(personId).flatMap(({ person, role }) => {
+      if (!person || seen.has(person.id)) {
+        return [];
+      }
+      seen.add(person.id);
+      return newsOf(person.id, `${person.name} (${role})`);
+    });
+    return [...newsOf(personId, ''), ...connected];
+  }
+
+  /** Snoozes or skips someone on Today. */
+  async setReminder(
+    id: string,
+    change: Partial<Pick<Person, 'snoozedUntil' | 'skippedOn'>>
+  ): Promise<void> {
+    await this.change(id, change);
   }
 
   connectionsOf(personId: string): PersonConnection[] {
@@ -79,16 +119,15 @@ export class PeopleService {
   }
 
   async update(id: string, details: PersonDetails): Promise<void> {
+    await this.change(id, { ...details, name: details.name.trim() });
+  }
+
+  private async change(id: string, change: Partial<Person>): Promise<void> {
     const existing = this.find(id);
     if (!existing) {
       throw new Error('This person no longer exists.');
     }
-    const person = {
-      ...existing,
-      ...details,
-      name: details.name.trim(),
-      updatedAt: new Date().toISOString(),
-    };
+    const person = { ...existing, ...change, updatedAt: new Date().toISOString() };
     await this.storage.putPerson(person);
     this.allPeople.update((people) => people.map((other) => (other.id === id ? person : other)));
   }
@@ -143,13 +182,31 @@ export class PeopleService {
   }
 }
 
+/** Fills in fields added since the person was saved. */
+function withDefaults(stored: Person): Person {
+  return {
+    ...newPersonDetails(stored.name, stored.kind),
+    ...stored,
+    snoozedUntil: (stored as Partial<Person>).snoozedUntil ?? null,
+    skippedOn: (stored as Partial<Person>).skippedOn ?? null,
+  };
+}
+
 function createPerson(details: PersonDetails): Person {
   const name = details.name.trim();
   if (!name) {
     throw new Error('A person needs a name.');
   }
   const now = new Date().toISOString();
-  return { ...details, name, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+  return {
+    ...details,
+    name,
+    id: crypto.randomUUID(),
+    snoozedUntil: null,
+    skippedOn: null,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 function createRelationship(details: NewRelationship): Relationship {

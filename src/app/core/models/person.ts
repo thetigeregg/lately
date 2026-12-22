@@ -20,12 +20,38 @@ export interface Person {
   preferredContact: ContactMethod | null;
   /** Lasting facts: gift ideas, allergies, touchy subjects. */
   facts: string;
+  /** Days between catch-ups before they're suggested on Today. */
+  rhythmDays: number;
+  /** Never suggested while true. */
+  paused: boolean;
+  /** `YYYY-MM-DD` they can be suggested again, or null. */
+  snoozedUntil: string | null;
+  /** `YYYY-MM-DD` of the last "skip this time", which restarts the rhythm. */
+  skippedOn: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 /** What a person is created or edited with; the rest is filled in on save. */
-export type PersonDetails = Omit<Person, 'id' | 'createdAt' | 'updatedAt'>;
+export type PersonDetails = Omit<
+  Person,
+  'id' | 'snoozedUntil' | 'skippedOn' | 'createdAt' | 'updatedAt'
+>;
+
+const DEFAULT_RHYTHM_DAYS = 30;
+
+export const RHYTHMS: readonly { days: number; label: string }[] = [
+  { days: 7, label: 'Weekly' },
+  { days: DEFAULT_RHYTHM_DAYS, label: 'Monthly' },
+  { days: 91, label: 'Every 3 months' },
+];
+
+export function rhythmLabel(days: number): string {
+  return (
+    RHYTHMS.find((rhythm) => rhythm.days === days)?.label ??
+    (days === 1 ? 'Every day' : `Every ${String(days)} days`)
+  );
+}
 
 export function newPersonDetails(name: string, kind: PersonKind): PersonDetails {
   return {
@@ -35,5 +61,7 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     location: '',
     preferredContact: null,
     facts: '',
+    rhythmDays: DEFAULT_RHYTHM_DAYS,
+    paused: false,
   };
 }

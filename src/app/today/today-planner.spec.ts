@@ -1,0 +1,104 @@
+import type { Interaction, Thread } from '../core/models/journal';
+import { newPersonDetails, type Person } from '../core/models/person';
+import { nextBirthday, suggestPeople, type NewsItem, type PersonContext } from './today-planner';
+
+const DAY = '2027-06-15';
+
+function context(
+  name: string,
+  lastDay: string | null,
+  overrides: Partial<Person> = {},
+  news: NewsItem[] = []
+): PersonContext {
+  const person: Person = {
+    ...newPersonDetails(name, 'keepInTouch'),
+    id: name,
+    snoozedUntil: null,
+    skippedOn: null,
+    createdAt: '',
+    updatedAt: '',
+    ...overrides,
+  };
+  return { person, lastCatchUp: lastDay ? ({ day: lastDay } as Interaction) : undefined, news };
+}
+
+function news(title: string, day: string | null, about = ''): NewsItem {
+  return { thread: { title, day } as Thread, about };
+}
+
+function names(...contexts: PersonContext[]): string[] {
+  return suggestPeople(contexts, DAY).map(({ person }) => person.name);
+}
+
+describe('suggestPeople', () => {
+  it('suggests someone once their rhythm is up, not before', () => {
+    expect(names(context('Due', '2027-05-16'), context('Early', '2027-05-17'))).toEqual(['Due']);
+    expect(names(context('Weekly', '2027-06-08', { rhythmDays: 7 }))).toEqual(['Weekly']);
+  });
+
+  it('puts recent news first, then the most overdue, then people never logged', () => {
+    expect(
+      names(
+        context('Never', null),
+        context('Slightly', '2027-05-10'),
+        context('Very', '2027-06-01', { rhythmDays: 7 }),
+        context('News', '2027-06-01', {}, [news('Interview', '2027-06-14')])
+      )
+    ).toEqual(['News', 'Very', 'Slightly', 'Never']);
+  });
+
+  it('leaves out context, paused, and snoozed people until their day', () => {
+    const last = '2027-01-01';
+    expect(
+      names(
+        context('Context', last, { kind: 'context' }),
+        context('Paused', last, { paused: true }),
+        context('Snoozed', last, { snoozedUntil: '2027-06-16' }),
+        context('Back', last, { snoozedUntil: DAY })
+      )
+    ).toEqual(['Back']);
+  });
+
+  it('skipping restarts the rhythm and drops earlier news', () => {
+    const interview = [news('Interview', '2027-06-10')];
+    expect(names(context('A', '2027-01-01', { skippedOn: '2027-06-12' }, interview))).toEqual([]);
+    expect(names(context('A', '2027-01-01', { skippedOn: '2027-05-01' }))).toEqual(['A']);
+  });
+
+  it('ignores news that is old, still ahead, undated, or already talked about', () => {
+    const items = [
+      news('Old', '2027-05-31'),
+      news('Ahead', '2027-06-16'),
+      news('Today', DAY),
+      news('Undated', null),
+    ];
+    expect(names(context('A', '2027-05-30', {}, items))).toEqual([]);
+    expect(names(context('A', '2027-06-14', {}, [news('Talked', '2027-06-14')]))).toEqual([]);
+  });
+
+  it('gives reasons, naming whose news it is', () => {
+    const [suggestion] = suggestPeople(
+      [context('A', '2027-06-01', {}, [news('Starting school', '2027-06-14', 'Leo (child)')])],
+      DAY
+    );
+    expect(suggestion.reasons).toEqual([
+      'Leo (child): Starting school was yesterday',
+      'Last caught up 2 weeks ago',
+    ]);
+    expect(suggestPeople([context('B', null)], DAY)[0].reasons).toEqual([
+      'No catch-ups logged yet',
+    ]);
+  });
+});
+
+describe('nextBirthday', () => {
+  it.each([
+    ['1990-06-15', '2027-06-15', '2027-06-15', 37],
+    ['1990-06-14', '2027-06-15', '2028-06-14', 38],
+    ['--01-02', '2026-12-22', '2027-01-02', null],
+    ['2000-02-29', '2027-01-01', '2027-02-28', 27],
+    ['2000-02-29', '2028-01-01', '2028-02-29', 28],
+  ])('%s from %s', (birthday, from, day, age) => {
+    expect(nextBirthday(birthday, from)).toEqual({ day, age });
+  });
+});

@@ -25,12 +25,19 @@ import {
   IonToolbar,
   NavController,
 } from '@ionic/angular';
-import type { ContactMethod, PersonDetails } from '../../core/models/person';
+import {
+  RHYTHMS,
+  newPersonDetails,
+  type ContactMethod,
+  type PersonDetails,
+} from '../../core/models/person';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
 
 /** A leap year, so February 29 can be entered without knowing the year. */
 const PLACEHOLDER_YEAR = '2000';
+const CUSTOM_RHYTHM = 0;
+const DEFAULT_RHYTHM = newPersonDetails('', 'keepInTouch').rhythmDays;
 
 /** Adds a person, or edits the one in the route's `id`. */
 @Component({
@@ -68,13 +75,26 @@ export class PersonFormPage implements OnInit {
 
   readonly name = signal('');
   readonly keepInTouch = signal(true);
+  readonly rhythms = RHYTHMS;
+  readonly customRhythm = CUSTOM_RHYTHM;
+  /** Days between catch-ups, or `CUSTOM_RHYTHM` to use `customDays`. */
+  readonly rhythm = signal(DEFAULT_RHYTHM);
+  readonly customDays = signal<number | null>(14);
+  readonly paused = signal(false);
   readonly facts = signal('');
   readonly birthday = signal('');
   readonly yearUnknown = signal(false);
   readonly location = signal('');
   readonly preferredContact = signal<ContactMethod | null>(null);
   readonly saving = signal(false);
-  readonly canSave = computed(() => this.name().trim().length > 0 && !this.saving());
+  readonly canSave = computed(
+    () => this.name().trim().length > 0 && this.rhythmDays() !== null && !this.saving()
+  );
+  /** Null while a custom rhythm isn't a whole number of days. */
+  private readonly rhythmDays = computed(() => {
+    const days = this.rhythm() === CUSTOM_RHYTHM ? Number(this.customDays()) : this.rhythm();
+    return Number.isInteger(days) && days >= 1 ? days : null;
+  });
 
   ngOnInit(): void {
     const id = this.id();
@@ -84,6 +104,11 @@ export class PersonFormPage implements OnInit {
     }
     this.name.set(person.name);
     this.keepInTouch.set(person.kind === 'keepInTouch');
+    const { rhythmDays } = person;
+    const isPreset = RHYTHMS.some(({ days }) => days === rhythmDays);
+    this.rhythm.set(isPreset ? rhythmDays : CUSTOM_RHYTHM);
+    this.customDays.set(isPreset ? 14 : rhythmDays);
+    this.paused.set(person.paused);
     this.facts.set(person.facts);
     this.yearUnknown.set(person.birthday?.startsWith('--') ?? false);
     this.birthday.set((person.birthday ?? '').replace(/^--/, `${PLACEHOLDER_YEAR}-`));
@@ -131,6 +156,8 @@ export class PersonFormPage implements OnInit {
     return {
       name: this.name(),
       kind: this.keepInTouch() ? 'keepInTouch' : 'context',
+      rhythmDays: this.rhythmDays() ?? DEFAULT_RHYTHM,
+      paused: this.paused(),
       facts: this.facts().trim(),
       birthday: birthday ? (this.yearUnknown() ? `--${birthday.slice(5)}` : birthday) : null,
       location: this.location().trim(),

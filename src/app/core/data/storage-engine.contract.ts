@@ -21,7 +21,14 @@ function contractMeta(overrides: Partial<MetaEntry> = {}): MetaEntry {
 
 function contractPerson(id: string, name = 'Sam'): Person {
   const at = '2026-01-01T00:00:00.000Z';
-  return { ...newPersonDetails(name, 'context'), id, createdAt: at, updatedAt: at };
+  return {
+    ...newPersonDetails(name, 'context'),
+    id,
+    snoozedUntil: null,
+    skippedOn: null,
+    createdAt: at,
+    updatedAt: at,
+  };
 }
 
 function contractRelationship(id: string): Relationship {

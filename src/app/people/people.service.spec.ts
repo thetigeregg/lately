@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { AppDb } from '../core/data/app-db';
 import { DexieStorageEngine } from '../core/data/dexie-storage-engine';
 import { STORAGE_ENGINE, type StorageEngine } from '../core/data/storage-engine';
-import { newPersonDetails } from '../core/models/person';
+import { newPersonDetails, type Person } from '../core/models/person';
 import { ME_ID } from '../core/models/relationship';
 import { PeopleService, type NewRelationship } from './people.service';
 
@@ -47,6 +47,18 @@ describe('PeopleService', () => {
 
     expect(service.keepInTouch().map((p) => p.name)).toEqual(['Adam', 'zoe']);
     expect(service.search('jose').map((p) => p.name)).toEqual(['José']);
+  });
+
+  it('gives people saved by an earlier version the new defaults', async () => {
+    const { id, name, kind } = await service.add(newPersonDetails('Old', 'keepInTouch'));
+    await storage.putPerson({ id, name, kind } as Person);
+    await reload();
+    expect(service.find(id)).toMatchObject({
+      rhythmDays: 30,
+      paused: false,
+      snoozedUntil: null,
+      skippedOn: null,
+    });
   });
 
   it('switches kind without losing anything else', async () => {

@@ -42,6 +42,17 @@
   }
 }
 
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Keeps the last row clear of the log button. */
+.fab-space {
+  height: 88px;
+}
+
 .log-method {
   width: auto;
   margin: 16px;

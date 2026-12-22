@@ -14,7 +14,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
-import { CONTACT_METHOD_LABELS } from '../../core/models/person';
+import { CONTACT_METHOD_LABELS, rhythmLabel } from '../../core/models/person';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { JournalService } from '../../journal/journal.service';
@@ -58,26 +58,18 @@ export class PersonPage {
   readonly history = computed(() => this.journal.history(this.id()));
   readonly lastCatchUp = computed(() => this.journal.lastCatchUp(this.id()));
   /** What's going on with the people connected to them, such as a new grandchild. */
-  readonly connectedThreads = computed(() => {
-    const shown = new Set<string>();
-    return this.connections().flatMap(({ person, role }) => {
-      if (!person || shown.has(person.id)) {
-        return [];
-      }
-      shown.add(person.id);
-      return this.journal
-        .openThreads(person.id)
-        .filter((thread) => thread.kind === 'theirs')
-        .map((thread) => ({ thread, about: `${person.name} (${role})` }));
-    });
-  });
+  readonly connectedThreads = computed(() =>
+    this.people.newsAround(this.id()).filter((item) => item.about)
+  );
 
   readonly details = computed(() => {
     const person = this.person();
     if (!person) {
       return [];
     }
+    const rhythm = `${rhythmLabel(person.rhythmDays)}${person.paused ? ' (reminders paused)' : ''}`;
     return [
+      { label: 'Keep in touch', value: person.kind === 'keepInTouch' ? rhythm : '' },
       { label: 'Good to know', value: person.facts },
       { label: 'Birthday', value: person.birthday ? formatDay(person.birthday) : '' },
       { label: 'Lives in', value: person.location },

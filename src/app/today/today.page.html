@@ -11,10 +11,99 @@
     </ion-toolbar>
   </ion-header>
 
-  <div class="empty-state">
-    <h2>Nothing yet</h2>
-    <p>People to reach out to, and why, will show up here.</p>
-  </div>
+  @if (hasPeople()) {
+    <ion-list-header><ion-label>Reach out</ion-label></ion-list-header>
+    @for (suggestion of shown(); track suggestion.person.id) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>
+            <a class="person-link" [routerLink]="['/tabs/people', suggestion.person.id]">
+              {{ suggestion.person.name }}
+            </a>
+          </ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          @for (reason of suggestion.reasons; track $index) {
+            <p>{{ reason }}</p>
+          }
+          <div class="card-actions">
+            <ion-button
+              routerLink="/tabs/people/log"
+              [queryParams]="{ person: suggestion.person.id }"
+            >
+              Log contact
+            </ion-button>
+            <ion-button
+              fill="clear"
+              [attr.aria-label]="'Not now for ' + suggestion.person.name"
+              (click)="notNow(suggestion.person)"
+            >
+              Not now
+            </ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    } @empty {
+      <p class="list-note">You're caught up with everyone for now.</p>
+    }
+    @if (suggestions().length > maxPeople) {
+      <ion-button class="ion-margin-horizontal" fill="clear" (click)="showAll.set(!showAll())">
+        {{ showAll() ? 'Show fewer' : 'Show all ' + suggestions().length }}
+      </ion-button>
+    }
+  } @else {
+    <div class="empty-state">
+      <h2>No one to keep in touch with yet</h2>
+      <p>Add someone, and Today will tell you when to reach out.</p>
+      <ion-button routerLink="/tabs/people/new">Add person</ion-button>
+    </div>
+  }
+
+  @if (comingUp().length > 0) {
+    <ion-list>
+      <ion-list-header><ion-label>Coming up</ion-label></ion-list-header>
+      @for (item of comingUp(); track item.key) {
+        <ion-item [routerLink]="['/tabs/people', item.personId]" [detail]="true">
+          <ion-label class="ion-text-wrap">
+            {{ item.title }}
+            <p>{{ item.about }}</p>
+          </ion-label>
+          <ion-note slot="end">{{ relativeDay(item.day, day()) }}</ion-note>
+        </ion-item>
+      }
+    </ion-list>
+  }
+
+  @if (promises().length > 0) {
+    <ion-list>
+      <ion-list-header><ion-label>You said you would</ion-label></ion-list-header>
+      @for (item of promises(); track item.thread.id) {
+        <ion-item>
+          <ion-label class="ion-text-wrap">
+            <a class="person-link" [routerLink]="['/tabs/people/thread', item.thread.id]">
+              {{ item.thread.title }}
+            </a>
+            <p>
+              {{ item.name }}
+              @if (item.thread.day) {
+                · {{ relativeDay(item.thread.day, day()) }}
+              }
+            </p>
+          </ion-label>
+          <ion-button
+            slot="end"
+            fill="clear"
+            [attr.aria-label]="'Done: ' + item.thread.title"
+            (click)="finish(item.thread)"
+          >
+            Done
+          </ion-button>
+        </ion-item>
+      }
+    </ion-list>
+  }
+
+  <div class="fab-space"></div>
   <ion-fab slot="fixed" vertical="bottom" horizontal="end">
     <ion-fab-button routerLink="/tabs/people/log" aria-label="Log a call, message, or visit">
       <ion-icon name="create" aria-hidden="true"></ion-icon>
