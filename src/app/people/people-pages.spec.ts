@@ -187,6 +187,9 @@ describe('people pages', () => {
     const page = open(PersonFormPage, sam.id);
     page.changeYearUnknown(false);
     expect(page.birthday()).toBe('');
+    page.changeYearUnknown(true);
+    expect(page.birthday()).toBe('2000-03-03');
+    page.changeYearUnknown(false);
     await page.save();
     expect(people.find(sam.id)?.birthday).toBe('--03-03');
     const edited = open(PersonFormPage, sam.id);
