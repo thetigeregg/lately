@@ -45,3 +45,6 @@ yarn.lock
 
 # OS artifacts
 Thumbs.db
+
+# Written by the release workflow
+CHANGELOG.md

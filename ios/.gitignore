@@ -20,3 +20,10 @@ fastlane/Preview.html
 fastlane/README.md
 vendor/
 .bundle/
+
+# Signing keys and credentials for local fastlane runs
+fastlane/.env*
+*.p8
+*.p12
+*.cer
+*.mobileprovision
