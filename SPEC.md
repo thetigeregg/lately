@@ -95,14 +95,14 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 2. **People:** the keep-in-touch list and search across everyone.
 3. **Person:** recap, open threads, connections, facts, and history.
 4. **Capture:** reachable from anywhere.
-5. **Settings:** nudge timing, groups, Face ID lock, and backup.
+5. **Settings:** nudge timing, groups, and backup.
 
 ## Data and security
 
 - I back up by saving a file locked with a password, wherever I choose. Today suggests one after a month if something changed, or after a week if there's never been one.
 - Restoring shows what's in a backup, then replaces everything.
 - App data must also be excluded from the iPhone's own iCloud device backup.
-- The app can be locked with Face ID.
+- Face ID: iOS can lock the app from the home screen, so Lately has no lock of its own.
 
 ## Not in the first version
 
