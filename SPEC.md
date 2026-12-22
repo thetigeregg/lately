@@ -50,7 +50,7 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 
 - A person can be linked to an iPhone contact, either by importing chosen contacts or by matching someone already in the app. Never a bulk import.
 - Linking is optional; context people often won't have a contact.
-- Name, phone, email, and birthday are pulled from the linked contact.
+- Name, phone, and birthday are pulled from the linked contact.
 - Birthday can be overridden in the app. The override wins and doesn't change the contact.
 
 ## Relationships

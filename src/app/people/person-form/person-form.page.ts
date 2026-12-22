@@ -74,7 +74,6 @@ export class PersonFormPage implements OnInit {
   readonly location = signal('');
   readonly preferredContact = signal<ContactMethod | null>(null);
   readonly phone = signal('');
-  readonly email = signal('');
   readonly saving = signal(false);
   readonly canSave = computed(() => this.name().trim().length > 0 && !this.saving());
 
@@ -92,7 +91,6 @@ export class PersonFormPage implements OnInit {
     this.location.set(person.location);
     this.preferredContact.set(person.preferredContact);
     this.phone.set(person.phone);
-    this.email.set(person.email);
   }
 
   async save(): Promise<void> {
@@ -140,7 +138,6 @@ export class PersonFormPage implements OnInit {
       location: this.location().trim(),
       preferredContact: this.preferredContact(),
       phone: this.phone().trim(),
-      email: this.email().trim(),
     };
   }
 }

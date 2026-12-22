@@ -26,6 +26,14 @@
             @if (person.kind === 'context') {
               <p>Context only</p>
             }
+            @if (summaryOf(person); as summary) {
+              @if (summary.last) {
+                <p>{{ summary.last }}</p>
+              }
+              @if (summary.next) {
+                <p class="next-up">{{ summary.next }}</p>
+              }
+            }
           </ion-label>
         </ion-item>
       }

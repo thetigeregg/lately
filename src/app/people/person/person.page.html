@@ -20,10 +20,11 @@
 
     <div class="contact-actions">
       @if (person.phone) {
-        <ion-button fill="outline" [href]="'tel:' + dialable()">Call</ion-button>
-        <ion-button fill="outline" [href]="'sms:' + dialable()">Text</ion-button>
+        <ion-button fill="outline" (click)="reachOut()">Reach out</ion-button>
       }
-      <ion-button routerLink="/tabs/people/log" [queryParams]="{ person: id() }">Log</ion-button>
+      <ion-button routerLink="/tabs/people/log" [queryParams]="{ person: id() }">
+        Log contact
+      </ion-button>
     </div>
     <p class="list-note">
       @if (lastCatchUp(); as last) {
@@ -68,6 +69,23 @@
       }
     </ion-list>
 
+    @if (history().length > 0) {
+      <ion-list>
+        <ion-list-header><ion-label>History</ion-label></ion-list-header>
+        @for (entry of history(); track entry.id) {
+          <ion-item [routerLink]="['/tabs/people/log', entry.id]" [detail]="true">
+            <ion-label class="ion-text-wrap">
+              <h3>{{ describe(entry) }}</h3>
+              <p>{{ formatDay(entry.day) }}</p>
+              @if (entry.note) {
+                <div class="multiline">{{ entry.note }}</div>
+              }
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+    }
+
     <ion-list>
       <ion-list-header>
         <ion-label>Connections</ion-label>
@@ -110,23 +128,6 @@
             <ion-label class="ion-text-wrap">
               <p>{{ detail.label }}</p>
               <div class="multiline">{{ detail.value }}</div>
-            </ion-label>
-          </ion-item>
-        }
-      </ion-list>
-    }
-
-    @if (history().length > 0) {
-      <ion-list>
-        <ion-list-header><ion-label>History</ion-label></ion-list-header>
-        @for (entry of history(); track entry.id) {
-          <ion-item [routerLink]="['/tabs/people/log', entry.id]" [detail]="true">
-            <ion-label class="ion-text-wrap">
-              <h3>{{ describe(entry) }}</h3>
-              <p>{{ formatDay(entry.day) }}</p>
-              @if (entry.note) {
-                <div class="multiline">{{ entry.note }}</div>
-              }
             </ion-label>
           </ion-item>
         }

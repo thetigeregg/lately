@@ -11,7 +11,6 @@ export interface Person {
   birthday: string | null;
   location: string;
   phone: string;
-  email: string;
   preferredContact: ContactMethod | null;
   /** Lasting facts: gift ideas, allergies, touchy subjects. */
   facts: string;
@@ -29,7 +28,6 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     birthday: null,
     location: '',
     phone: '',
-    email: '',
     preferredContact: null,
     facts: '',
   };

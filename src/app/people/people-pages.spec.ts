@@ -1,9 +1,11 @@
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AlertController, NavController } from '@ionic/angular';
+import { ActionSheetController, AlertController, NavController } from '@ionic/angular';
 import { vi } from 'vitest';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { ME_ID } from '../core/models/relationship';
+import { today } from '../core/utils/day.util';
+import { JournalService } from '../journal/journal.service';
 import { ConnectPage } from './connect/connect.page';
 import { PeopleDialogsService } from './people-dialogs.service';
 import { PeoplePage } from './people.page';
@@ -17,6 +19,8 @@ const storage = {
   listPeople: () => Promise.resolve([]),
   listRelationships: () => Promise.resolve([]),
   putPerson: vi.fn(() => Promise.resolve()),
+  putInteraction: () => Promise.resolve(),
+  putThread: () => Promise.resolve(),
   putRelationship: vi.fn(() => Promise.resolve()),
   deletePerson: vi.fn(() => Promise.resolve()),
   deleteRelationship: vi.fn(() => Promise.resolve()),
@@ -29,6 +33,12 @@ const alerts = {
       present: () => Promise.resolve(),
       onDidDismiss: () => Promise.resolve({ role: alertRole }),
     })
+  ),
+};
+
+const actionSheets = {
+  create: vi.fn((_options: { buttons: { text: string }[] }) =>
+    Promise.resolve({ present: () => Promise.resolve() })
   ),
 };
 
@@ -53,6 +63,7 @@ describe('people pages', () => {
         { provide: STORAGE_ENGINE, useValue: storage },
         { provide: NavController, useValue: nav },
         { provide: AlertController, useValue: alerts },
+        { provide: ActionSheetController, useValue: actionSheets },
       ],
     });
     // Without their templates, which need a real browser.
@@ -77,6 +88,20 @@ describe('people pages', () => {
     expect(page.shown().map((p) => p.name)).toEqual(['Dave']);
   });
 
+  it('list shows the last catch-up and the next dated thing, not past ones', async () => {
+    const journal = TestBed.inject(JournalService);
+    const page = open(PeoplePage);
+    expect(page.summaryOf(sam)).toEqual({ last: 'No catch-ups logged yet', next: '' });
+    await journal.saveInteraction(
+      { personIds: [sam.id], method: 'call', day: today(), catchUp: true, note: '' },
+      [
+        { personId: sam.id, kind: 'theirs', title: 'Past', day: '2020-01-01' },
+        { personId: sam.id, kind: 'theirs', title: 'Surgery', day: today() },
+      ]
+    );
+    expect(page.summaryOf(sam)).toEqual({ last: 'Last caught up today', next: 'Surgery, today' });
+  });
+
   it('person page shows filled-in details and a dialable number', () => {
     const page = open(PersonPage, sam.id);
     expect(page.dialable()).toBe('5550100000');
@@ -84,6 +109,12 @@ describe('people pages', () => {
       { label: 'Birthday', value: 'March 3' },
       { label: 'Phone', value: '(555) 010-0000' },
     ]);
+  });
+
+  it('person page offers to call or text when reaching out', async () => {
+    await open(PersonPage, sam.id).reachOut();
+    const [{ buttons }] = actionSheets.create.mock.calls[0];
+    expect(buttons.map((button) => button.text)).toEqual(['Call', 'Text', 'Cancel']);
   });
 
   it('person page removes a connection only when confirmed', async () => {

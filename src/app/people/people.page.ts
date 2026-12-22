@@ -18,6 +18,9 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add, create } from 'ionicons/icons';
+import type { Person } from '../core/models/person';
+import { relativeDay, today } from '../core/utils/day.util';
+import { JournalService } from '../journal/journal.service';
 import { PeopleService } from './people.service';
 
 /** People to keep in touch with; searching covers everyone. */
@@ -45,6 +48,7 @@ import { PeopleService } from './people.service';
 })
 export class PeoplePage {
   private readonly people = inject(PeopleService);
+  private readonly journal = inject(JournalService);
 
   readonly query = signal('');
   readonly searching = computed(() => this.query().trim().length > 0);
@@ -54,6 +58,19 @@ export class PeoplePage {
   readonly contextCount = computed(
     () => this.people.people().length - this.people.keepInTouch().length
   );
+
+  /** When you last caught up, and the next dated thing in their life. */
+  summaryOf(person: Person): { last: string; next: string } {
+    const last = this.journal.lastCatchUp(person.id);
+    const next = this.journal
+      .openThreads(person.id)
+      .find((thread) => thread.day && thread.day >= today());
+    const none = person.kind === 'keepInTouch' ? 'No catch-ups logged yet' : '';
+    return {
+      last: last ? `Last caught up ${relativeDay(last.day)}` : none,
+      next: next?.day ? `${next.title}, ${relativeDay(next.day)}` : '',
+    };
+  }
 
   constructor() {
     addIcons({ add, create });
