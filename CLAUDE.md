@@ -24,6 +24,12 @@ Read `SPEC.md` (what it does) and `docs/ARCHITECTURE.md` (how) before building a
 - **Schema changes are append-only:** add a new Dexie `version(n)` and a new `SQLITE_UPGRADE_STATEMENTS` entry; never edit shipped ones.
 - **No AI features.** Tested and dropped (`docs/ARCHITECTURE.md` → Decisions). Don't add them without asking.
 
+# UI Changes
+
+- The owner approves every UI change (pages, components, styles, wording) before it's committed or built upon.
+- Present it with a link to a running dev server, made-up data to click through, and what to look at. Keep the server running until they've confirmed.
+- Don't stash or switch branches while it runs.
+
 # Code Quality
 
 - Follow the existing architecture — do not introduce new patterns without discussion
@@ -70,7 +76,7 @@ When code changes were made and the task is complete:
 - Always include a suggested Conventional Commit message in the final response.
 - Follow the format from the Commits section above: `type(scope): description`.
 - If no code changes were made, do not include a commit message.
-- Commit finished, verified work locally without asking. Pushing still needs a request; `/pr-prep` and `/pr-feedback` count as one.
+- Commit finished, verified work locally without asking. UI work isn't finished until approved (UI Changes). Pushing still needs a request; `/pr-prep` and `/pr-feedback` count as one.
 
 Before suggesting a commit message, complete the Workflow verification steps first.
 

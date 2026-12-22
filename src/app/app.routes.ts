@@ -20,6 +20,22 @@ export const routes: Routes = [
           import('./people/person-form/person-form.page').then((m) => m.PersonFormPage),
       },
       {
+        path: 'people/log',
+        loadComponent: () => import('./journal/log/log.page').then((m) => m.LogPage),
+      },
+      {
+        path: 'people/log/:interactionId',
+        loadComponent: () => import('./journal/log/log.page').then((m) => m.LogPage),
+      },
+      {
+        path: 'people/thread/:threadId',
+        loadComponent: () => import('./journal/thread/thread.page').then((m) => m.ThreadPage),
+      },
+      {
+        path: 'people/:id/new-thread',
+        loadComponent: () => import('./journal/thread/thread.page').then((m) => m.ThreadPage),
+      },
+      {
         path: 'people/:id',
         loadComponent: () => import('./people/person/person.page').then((m) => m.PersonPage),
       },

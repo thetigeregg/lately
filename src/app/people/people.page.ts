@@ -4,6 +4,8 @@ import {
   IonButton,
   IonButtons,
   IonContent,
+  IonFab,
+  IonFabButton,
   IonHeader,
   IonIcon,
   IonItem,
@@ -15,7 +17,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add } from 'ionicons/icons';
+import { add, create } from 'ionicons/icons';
 import { PeopleService } from './people.service';
 
 /** People to keep in touch with; searching covers everyone. */
@@ -27,6 +29,8 @@ import { PeopleService } from './people.service';
     IonButton,
     IonButtons,
     IonContent,
+    IonFab,
+    IonFabButton,
     IonHeader,
     IonIcon,
     IonItem,
@@ -52,6 +56,6 @@ export class PeoplePage {
   );
 
   constructor() {
-    addIcons({ add });
+    addIcons({ add, create });
   }
 }

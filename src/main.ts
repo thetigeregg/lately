@@ -13,6 +13,7 @@ import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { STORAGE_ENGINE } from './app/core/data/storage-engine';
 import { StorageEngineFactory } from './app/core/data/storage-engine.factory';
+import { JournalService } from './app/journal/journal.service';
 import { PeopleService } from './app/people/people.service';
 import { showStartupError } from './app/startup-error';
 
@@ -26,8 +27,8 @@ bootstrapApplication(AppComponent, {
     provideAppInitializer(async () => {
       const injector = inject(Injector);
       await inject(StorageEngineFactory).initialize();
-      // Looked up only now, because it injects STORAGE_ENGINE.
-      await injector.get(PeopleService).load();
+      // Looked up only now, because they inject STORAGE_ENGINE.
+      await Promise.all([injector.get(PeopleService).load(), injector.get(JournalService).load()]);
     }),
     {
       provide: STORAGE_ENGINE,

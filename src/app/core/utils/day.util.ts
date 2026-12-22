@@ -1,0 +1,68 @@
+/**
+ * Days are plain `YYYY-MM-DD` text in the phone's time zone: "Sam called on
+ * March 3" stays March 3 wherever it's read.
+ */
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export function toDay(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function today(): string {
+  return toDay(new Date());
+}
+
+/** "March 3, 1990", or "March 3" for `--MM-DD` (no year). */
+export function formatDay(day: string): string {
+  const match = /^(\d{4}|-)-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) {
+    return day;
+  }
+  const text = `${MONTHS[Number(match[2]) - 1]} ${String(Number(match[3]))}`;
+  return match[1] === '-' ? text : `${text}, ${match[1]}`;
+}
+
+/** Whole days from `from` to `to`; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "today", "3 weeks ago", "in 5 days". */
+export function relativeDay(day: string, from = today()): string {
+  const days = daysBetween(from, day);
+  if (days === 0) {
+    return 'today';
+  }
+  if (Math.abs(days) === 1) {
+    return days < 0 ? 'yesterday' : 'tomorrow';
+  }
+  const span = describeSpan(Math.abs(days));
+  return days < 0 ? `${span} ago` : `in ${span}`;
+}
+
+function describeSpan(days: number): string {
+  if (days < 14) {
+    return `${String(days)} days`;
+  }
+  if (days < 60) {
+    return `${String(Math.floor(days / 7))} weeks`;
+  }
+  if (days < 730) {
+    return `${String(Math.floor(days / 30.44))} months`;
+  }
+  return `${String(Math.floor(days / 365.25))} years`;
+}

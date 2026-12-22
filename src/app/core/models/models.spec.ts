@@ -1,5 +1,9 @@
-import { formatBirthday } from './person';
-import { connectionFor, isSameRelationship, type Relationship } from './relationship';
+import {
+  connectionFor,
+  isSameRelationship,
+  relationFromWord,
+  type Relationship,
+} from './relationship';
 
 function relationship(overrides: Partial<Relationship>): Relationship {
   return {
@@ -41,12 +45,13 @@ describe('isSameRelationship', () => {
   });
 });
 
-describe('formatBirthday', () => {
+describe('relationFromWord', () => {
   it.each([
-    ['1990-03-03', 'March 3, 1990'],
-    ['--02-29', 'February 29'],
-    ['unexpected', 'unexpected'],
-  ])('%s reads as %s', (birthday, text) => {
-    expect(formatBirthday(birthday)).toBe(text);
+    ['Friend', 'friend', '', ''],
+    ['mother', 'custom', 'mother', 'child'],
+    ['boss', 'custom', 'boss', 'employee'],
+    ['college roommate', 'custom', 'college roommate', 'college roommate'],
+  ])('%s', (word, type, label, reverseLabel) => {
+    expect(relationFromWord(word)).toEqual({ type, label, reverseLabel });
   });
 });

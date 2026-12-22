@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import { JournalService } from '../journal/journal.service';
 import type { Person, PersonDetails } from '../core/models/person';
 import {
   ME_ID,
@@ -26,6 +27,7 @@ export type NewRelationship = Omit<Relationship, 'id'>;
 @Injectable({ providedIn: 'root' })
 export class PeopleService {
   private readonly storage = inject(STORAGE_ENGINE);
+  private readonly journal = inject(JournalService);
   private readonly allPeople = signal<readonly Person[]>([]);
   private readonly relationships = signal<readonly Relationship[]>([]);
 
@@ -91,17 +93,22 @@ export class PeopleService {
     this.allPeople.update((people) => people.map((other) => (other.id === id ? person : other)));
   }
 
-  /** Deletes the person and every relationship they're part of. */
+  /** Deletes the person with their relationships, threads, and place in the contact log. */
   async remove(id: string): Promise<void> {
     const theirs = this.relationships().filter((r) => r.fromId === id || r.toId === id);
-    await this.storage.runInTransaction(['people', 'relationships'], async () => {
-      await this.storage.deletePerson(id);
-      for (const relationship of theirs) {
-        await this.storage.deleteRelationship(relationship.id);
+    await this.storage.runInTransaction(
+      ['people', 'relationships', 'threads', 'interactions'],
+      async () => {
+        await this.storage.deletePerson(id);
+        await this.journal.deletePersonFromStorage(id);
+        for (const relationship of theirs) {
+          await this.storage.deleteRelationship(relationship.id);
+        }
       }
-    });
+    );
     this.allPeople.update((people) => people.filter((person) => person.id !== id));
     this.relationships.update((all) => all.filter((r) => !theirs.includes(r)));
+    this.journal.forgetPerson(id);
   }
 
   /** Does nothing if the same connection exists, whichever way round it was entered. */

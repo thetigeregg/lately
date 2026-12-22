@@ -1,0 +1,134 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/people" text="Back"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ interactionId() ? 'Edit entry' : 'Log contact' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="!canSave()" (click)="save()">Save</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (draftRestored()) {
+    <p class="list-note">
+      Picked up your unfinished note.
+      <ion-button size="small" fill="clear" (click)="discardDraft()">Start over</ion-button>
+    </p>
+  }
+
+  <ion-segment class="log-method" [(ngModel)]="method">
+    <ion-segment-button value="call"><ion-label>Call</ion-label></ion-segment-button>
+    <ion-segment-button value="text"><ion-label>Text</ion-label></ion-segment-button>
+    <ion-segment-button value="visit"><ion-label>Visit</ion-label></ion-segment-button>
+  </ion-segment>
+
+  <ion-list>
+    <ion-item>
+      <ion-select
+        label="With"
+        labelPlacement="stacked"
+        placeholder="Choose people"
+        [multiple]="true"
+        [(ngModel)]="personIds"
+      >
+        @for (person of people(); track person.id) {
+          <ion-select-option [value]="person.id">{{ person.name }}</ion-select-option>
+        }
+      </ion-select>
+      <ion-button slot="end" fill="clear" (click)="addPersonToLog()">New</ion-button>
+    </ion-item>
+    <ion-item>
+      <ion-input label="When" type="date" class="ion-text-right" [max]="today" [(ngModel)]="day" />
+    </ion-item>
+    @if (method() === 'text') {
+      <ion-item>
+        <ion-toggle [(ngModel)]="catchUp">A real catch-up, not just a quick hello</ion-toggle>
+      </ion-item>
+    }
+    <ion-item>
+      <ion-textarea
+        label="Note"
+        labelPlacement="stacked"
+        placeholder="What did you talk about?"
+        autocapitalize="sentences"
+        [autoGrow]="true"
+        [rows]="4"
+        [(ngModel)]="note"
+      />
+    </ion-item>
+  </ion-list>
+
+  <ion-list>
+    <ion-list-header>
+      <ion-label>Follow up on</ion-label>
+      <ion-button [disabled]="people().length === 0" (click)="addThread()">Add</ion-button>
+    </ion-list-header>
+    @for (thread of threads(); track $index) {
+      <ion-item-group>
+        <ion-item>
+          <ion-input
+            label="What"
+            labelPlacement="stacked"
+            placeholder="New job, surgery, send photos"
+            autocapitalize="sentences"
+            [ngModel]="thread.title"
+            (ngModelChange)="changeThread($index, { title: $event })"
+          />
+          <ion-button
+            slot="end"
+            fill="clear"
+            color="medium"
+            [attr.aria-label]="'Remove ' + (thread.title || 'follow-up')"
+            (click)="removeThread($index)"
+          >
+            Remove
+          </ion-button>
+        </ion-item>
+        <ion-item>
+          <ion-select
+            label="About"
+            placeholder="Choose"
+            [ngModel]="thread.personId"
+            (ngModelChange)="changeThread($index, { personId: $event })"
+          >
+            @for (person of people(); track person.id) {
+              <ion-select-option [value]="person.id">{{ person.name }}</ion-select-option>
+            }
+          </ion-select>
+          <ion-button slot="end" fill="clear" (click)="addPersonToThread($index)">New</ion-button>
+        </ion-item>
+        <ion-item>
+          <ion-toggle
+            [ngModel]="thread.kind === 'mine'"
+            (ngModelChange)="changeThread($index, { kind: $event ? 'mine' : 'theirs' })"
+          >
+            Something for me to do or tell them
+          </ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-input
+            label="Date (optional)"
+            type="date"
+            class="ion-text-right"
+            [ngModel]="thread.day ?? ''"
+            (ngModelChange)="changeThread($index, { day: $event || null })"
+          />
+        </ion-item>
+      </ion-item-group>
+    } @empty {
+      <ion-item>
+        <ion-label class="ion-text-wrap" color="medium">
+          Things to ask about next time, or that you promised.
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+
+  @if (interactionId()) {
+    <ion-button class="ion-margin" expand="block" fill="clear" color="danger" (click)="remove()">
+      Delete entry
+    </ion-button>
+  }
+</ion-content>

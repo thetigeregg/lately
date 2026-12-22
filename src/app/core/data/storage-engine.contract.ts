@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Interaction, Thread } from '../models/journal';
 import { newPersonDetails, type Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
 import { DEFAULT_SETTINGS, type UserSettings } from '../models/settings';
@@ -103,6 +104,45 @@ export function describeStorageEngineContract(
         ).rejects.toThrow('boom');
         expect(await engine.listPeople()).toHaveLength(1);
         expect(await engine.listRelationships()).toHaveLength(1);
+      });
+    });
+
+    describe('threads and interactions', () => {
+      it('stores, replaces, lists, and deletes threads', async () => {
+        const thread: Thread = {
+          id: 't',
+          personId: 'a',
+          kind: 'theirs',
+          title: 'New job',
+          day: null,
+          updates: [],
+          resolvedOn: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        };
+        const updated = { ...thread, updates: [{ day: '2026-02-01', text: 'Started' }] };
+        await engine.putThread(thread);
+        await engine.putThread(updated);
+        expect(await engine.listThreads()).toEqual([updated]);
+        await engine.deleteThread('t');
+        expect(await engine.listThreads()).toEqual([]);
+      });
+
+      it('stores, lists, and deletes interactions', async () => {
+        const interaction: Interaction = {
+          id: 'i',
+          personIds: ['a', 'b'],
+          method: 'call',
+          day: '2026-01-01',
+          catchUp: true,
+          note: 'It\'s "fine"',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        };
+        await engine.putInteraction(interaction);
+        expect(await engine.listInteractions()).toEqual([interaction]);
+        await engine.deleteInteraction('i');
+        expect(await engine.listInteractions()).toEqual([]);
       });
     });
 

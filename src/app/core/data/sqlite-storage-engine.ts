@@ -1,3 +1,4 @@
+import type { Interaction, Thread } from '../models/journal';
 import type { Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
 import type { UserSettings } from '../models/settings';
@@ -11,7 +12,7 @@ import {
 const SETTINGS_ROW_ID = 1;
 
 /** Tables with a text `key` and a JSON `payload`. */
-type KeyedTable = 'meta' | 'people' | 'relationships';
+type KeyedTable = 'meta' | 'people' | 'relationships' | 'threads' | 'interactions';
 
 interface PayloadRow {
   payload: string;
@@ -105,6 +106,30 @@ export class SqliteStorageEngine implements StorageEngine {
 
   async deleteRelationship(id: string): Promise<void> {
     await this.run('DELETE FROM relationships WHERE key = ?', [id]);
+  }
+
+  async listThreads(): Promise<Thread[]> {
+    return (await this.list('threads')) as Thread[];
+  }
+
+  async putThread(thread: Thread): Promise<void> {
+    await this.put('threads', thread.id, thread);
+  }
+
+  async deleteThread(id: string): Promise<void> {
+    await this.run('DELETE FROM threads WHERE key = ?', [id]);
+  }
+
+  async listInteractions(): Promise<Interaction[]> {
+    return (await this.list('interactions')) as Interaction[];
+  }
+
+  async putInteraction(interaction: Interaction): Promise<void> {
+    await this.put('interactions', interaction.id, interaction);
+  }
+
+  async deleteInteraction(id: string): Promise<void> {
+    await this.run('DELETE FROM interactions WHERE key = ?', [id]);
   }
 
   private async put(table: KeyedTable, key: string, entity: unknown): Promise<void> {

@@ -18,12 +18,55 @@
       <p class="list-note">Context only. You won't be nudged about {{ person.name }}.</p>
     }
 
-    @if (person.phone) {
-      <div class="contact-actions">
-        <ion-button [href]="'tel:' + dialable()">Call</ion-button>
+    <div class="contact-actions">
+      @if (person.phone) {
+        <ion-button fill="outline" [href]="'tel:' + dialable()">Call</ion-button>
         <ion-button fill="outline" [href]="'sms:' + dialable()">Text</ion-button>
-      </div>
-    }
+      }
+      <ion-button routerLink="/tabs/people/log" [queryParams]="{ person: id() }">Log</ion-button>
+    </div>
+    <p class="list-note">
+      @if (lastCatchUp(); as last) {
+        Last caught up {{ relativeDay(last.day) }} ({{ last.method }})
+      } @else {
+        No catch-ups logged yet
+      }
+    </p>
+
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Going on</ion-label>
+        <ion-button [routerLink]="['/tabs/people', id(), 'new-thread']">Add</ion-button>
+      </ion-list-header>
+      @for (thread of openThreads(); track thread.id) {
+        <ion-item [routerLink]="['/tabs/people/thread', thread.id]" [detail]="true">
+          <ion-label class="ion-text-wrap">
+            {{ thread.title }}
+            @if (thread.kind === 'mine') {
+              <p>For you to do or tell them</p>
+            }
+            @if (thread.day) {
+              <p>{{ formatDay(thread.day) }}, {{ relativeDay(thread.day) }}</p>
+            }
+            @if (thread.updates.at(-1); as latest) {
+              <p>Latest: {{ latest.text }}</p>
+            }
+          </ion-label>
+        </ion-item>
+      } @empty {
+        <ion-item>
+          <ion-label color="medium">Nothing to follow up on</ion-label>
+        </ion-item>
+      }
+      @for (item of connectedThreads(); track item.thread.id) {
+        <ion-item [routerLink]="['/tabs/people/thread', item.thread.id]" [detail]="true">
+          <ion-label class="ion-text-wrap">
+            {{ item.thread.title }}
+            <p>{{ item.about }}</p>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
 
     <ion-list>
       <ion-list-header>
@@ -68,6 +111,34 @@
               <p>{{ detail.label }}</p>
               <div class="multiline">{{ detail.value }}</div>
             </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+    }
+
+    @if (history().length > 0) {
+      <ion-list>
+        <ion-list-header><ion-label>History</ion-label></ion-list-header>
+        @for (entry of history(); track entry.id) {
+          <ion-item [routerLink]="['/tabs/people/log', entry.id]" [detail]="true">
+            <ion-label class="ion-text-wrap">
+              <h3>{{ describe(entry) }}</h3>
+              <p>{{ formatDay(entry.day) }}</p>
+              @if (entry.note) {
+                <div class="multiline">{{ entry.note }}</div>
+              }
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+    }
+
+    @if (resolvedThreads().length > 0) {
+      <ion-list>
+        <ion-list-header><ion-label>Resolved</ion-label></ion-list-header>
+        @for (thread of resolvedThreads(); track thread.id) {
+          <ion-item [routerLink]="['/tabs/people/thread', thread.id]" [detail]="true">
+            <ion-label class="ion-text-wrap" color="medium">{{ thread.title }}</ion-label>
           </ion-item>
         }
       </ion-list>

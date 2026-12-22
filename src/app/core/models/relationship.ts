@@ -70,3 +70,40 @@ export function isSameRelationship(a: Relationship, b: Relationship): boolean {
     to?.role === connectionFor(a, a.toId)?.role
   );
 }
+
+/** What the other side is, for common words that don't read the same both ways. */
+const REVERSE_WORDS: Record<string, string> = {
+  mother: 'child',
+  mom: 'child',
+  father: 'child',
+  dad: 'child',
+  son: 'parent',
+  daughter: 'parent',
+  husband: 'spouse',
+  wife: 'spouse',
+  brother: 'sibling',
+  sister: 'sibling',
+  aunt: 'niece or nephew',
+  uncle: 'niece or nephew',
+  niece: 'aunt or uncle',
+  nephew: 'aunt or uncle',
+  grandmother: 'grandchild',
+  grandfather: 'grandchild',
+  grandson: 'grandparent',
+  granddaughter: 'grandparent',
+  boss: 'employee',
+  boyfriend: 'partner',
+  girlfriend: 'partner',
+};
+
+/** Turns a typed word such as "friend", "mother", or "roommate" into a relationship. */
+export function relationFromWord(
+  word: string
+): Pick<Relationship, 'type' | 'label' | 'reverseLabel'> {
+  const label = word.trim();
+  const key = label.toLowerCase();
+  const type = RELATIONSHIP_TYPES.find((known) => known === key && known !== 'custom');
+  return type
+    ? { type, label: '', reverseLabel: '' }
+    : { type: 'custom', label, reverseLabel: REVERSE_WORDS[key] ?? label };
+}

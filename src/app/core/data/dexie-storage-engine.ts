@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Table, Transaction } from 'dexie';
+import type { Interaction, Thread } from '../models/journal';
 import type { Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
 import type { UserSettings } from '../models/settings';
@@ -95,6 +96,30 @@ export class DexieStorageEngine implements StorageEngine {
 
   async deleteRelationship(id: string): Promise<void> {
     await this.table<Relationship, string>('relationships').delete(id);
+  }
+
+  async listThreads(): Promise<Thread[]> {
+    return this.table<Thread, string>('threads').toArray();
+  }
+
+  async putThread(thread: Thread): Promise<void> {
+    await this.table<Thread, string>('threads').put(thread);
+  }
+
+  async deleteThread(id: string): Promise<void> {
+    await this.table<Thread, string>('threads').delete(id);
+  }
+
+  async listInteractions(): Promise<Interaction[]> {
+    return this.table<Interaction, string>('interactions').toArray();
+  }
+
+  async putInteraction(interaction: Interaction): Promise<void> {
+    await this.table<Interaction, string>('interactions').put(interaction);
+  }
+
+  async deleteInteraction(id: string): Promise<void> {
+    await this.table<Interaction, string>('interactions').delete(id);
   }
 
   private table<Row, Key>(scope: StorageScope): Table<Row, Key> {

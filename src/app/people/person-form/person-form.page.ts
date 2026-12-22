@@ -122,7 +122,7 @@ export class PersonFormPage implements OnInit {
     }
     const confirmed = await this.dialogs.confirm(
       `Delete ${this.people.find(id)?.name ?? 'this person'}?`,
-      "Their details and connections are deleted. This can't be undone.",
+      "Their details, connections, threads, and history are deleted. Notes you logged with other people too are kept for them. This can't be undone.",
       'Delete'
     );
     if (confirmed && (await this.dialogs.attempt(() => this.people.remove(id)))) {

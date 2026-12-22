@@ -34,28 +34,3 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     facts: '',
   };
 }
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** "March 3, 1990", or "March 3" without a year. Built by hand so no time zone can shift the day. */
-export function formatBirthday(birthday: string): string {
-  const match = /^(\d{4}|-)-(\d{2})-(\d{2})$/.exec(birthday);
-  if (!match) {
-    return birthday;
-  }
-  const day = `${MONTHS[Number(match[2]) - 1]} ${String(Number(match[3]))}`;
-  return match[1] === '-' ? day : `${day}, ${match[1]}`;
-}

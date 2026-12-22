@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import type { Interaction, Thread } from '../models/journal';
 import type { Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
 import type { UserSettings } from '../models/settings';
@@ -8,7 +9,8 @@ import type { UserSettings } from '../models/settings';
  * a Dexie table in `app-db.ts`, a SQLite migration in `sqlite-connection.ts`,
  * and coverage in the shared contract suite (`storage-engine.contract.ts`).
  */
-export type StorageScope = 'settings' | 'meta' | 'people' | 'relationships';
+export type StorageScope =
+  'settings' | 'meta' | 'people' | 'relationships' | 'threads' | 'interactions';
 
 /** App bookkeeping that isn't user data, such as when the last backup ran. */
 export interface MetaEntry {
@@ -45,6 +47,14 @@ export interface StorageEngine {
   listRelationships(): Promise<Relationship[]>;
   putRelationship(relationship: Relationship): Promise<void>;
   deleteRelationship(id: string): Promise<void>;
+
+  listThreads(): Promise<Thread[]>;
+  putThread(thread: Thread): Promise<void>;
+  deleteThread(id: string): Promise<void>;
+
+  listInteractions(): Promise<Interaction[]>;
+  putInteraction(interaction: Interaction): Promise<void>;
+  deleteInteraction(id: string): Promise<void>;
 }
 
 export const STORAGE_ENGINE = new InjectionToken<StorageEngine>('STORAGE_ENGINE');
