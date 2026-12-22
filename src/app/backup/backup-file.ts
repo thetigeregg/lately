@@ -4,6 +4,7 @@ import { isNativePlatform } from '../core/utils/native-platform.util';
 
 /** The share sheet's Copy, which stores nothing. */
 const COPY = 'com.apple.UIKit.activity.CopyToPasteboard';
+const FOLDER = { path: 'backups', directory: Directory.Cache };
 
 /**
  * Offers the file to save or send: the share sheet on iOS, a download in the
@@ -20,8 +21,16 @@ export async function saveBackupFile(name: string, text: string): Promise<boolea
     return true;
   }
 
-  const file = { path: name, directory: Directory.Cache };
-  const { uri } = await Filesystem.writeFile({ ...file, data: text, encoding: Encoding.UTF8 });
+  // Cleared before the next backup rather than after this one: the share sheet
+  // can stay open after "Share canceled", with the file still to be saved.
+  await Filesystem.rmdir({ ...FOLDER, recursive: true }).catch(() => undefined);
+  const { uri } = await Filesystem.writeFile({
+    ...FOLDER,
+    path: `${FOLDER.path}/${name}`,
+    data: text,
+    encoding: Encoding.UTF8,
+    recursive: true,
+  });
   try {
     const { activityType } = await Share.share({ files: [uri] });
     return activityType !== COPY;
@@ -30,7 +39,5 @@ export async function saveBackupFile(name: string, text: string): Promise<boolea
       return false;
     }
     throw error;
-  } finally {
-    await Filesystem.deleteFile(file);
   }
 }

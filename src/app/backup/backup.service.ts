@@ -6,6 +6,8 @@ import type { Person } from '../core/models/person';
 import type { Relationship } from '../core/models/relationship';
 import type { UserSettings } from '../core/models/settings';
 import { daysBetween, toDay, today } from '../core/utils/day.util';
+import { fingerprint } from '../core/utils/fingerprint.util';
+import { restartApp } from '../core/utils/restart.util';
 import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { LogDraftService } from '../journal/log-draft.service';
@@ -15,6 +17,8 @@ import { BackupError, decryptBackup, encryptBackup } from './backup-crypto';
 import { saveBackupFile } from './backup-file';
 
 const LAST_BACKUP_KEY = 'lastBackup';
+/** What the data looked like then. */
+const BACKED_UP_KEY = 'backedUpContents';
 /** Days before Today suggests another backup. */
 const REMIND_AFTER_DAYS = 30;
 /** Sooner for the first one, since everything would be lost. */
@@ -59,22 +63,34 @@ export class BackupService {
   /** When the data was last backed up, as an ISO time, or null if never. */
   readonly lastBackup = signal<string | null>(null);
 
+  private readonly backedUp = signal<string | null>(null);
+  private readonly contents = computed(() =>
+    fingerprint([
+      this.people.contents(),
+      this.groups.contents(),
+      this.journal.contents(),
+      this.settings.settings(),
+    ])
+  );
+
   /** When something not in the last backup was first at risk, or null if it's all backed up. */
   private readonly unsavedSince = computed(() => {
     const last = this.lastBackup();
-    const people = this.people.people();
     if (last) {
-      const changed = [this.people, this.groups, this.journal].map((service) =>
-        service.lastChange()
-      );
-      return changed.some((at) => at > last) ? last : null;
+      return this.contents() === this.backedUp() ? null : last;
     }
-    return people.map(({ createdAt }) => createdAt).sort()[0] ?? null;
+    return (
+      this.people
+        .people()
+        .map(({ createdAt }) => createdAt)
+        .sort()[0] ?? null
+    );
   });
 
   /** Must finish before the app starts (main.ts). */
   async load(): Promise<void> {
     this.lastBackup.set((await this.storage.getMeta(LAST_BACKUP_KEY))?.value ?? null);
+    this.backedUp.set((await this.storage.getMeta(BACKED_UP_KEY))?.value ?? null);
   }
 
   /** Whether Today should suggest a backup on `day`. */
@@ -87,6 +103,8 @@ export class BackupService {
   /** Returns whether the file was saved, rather than canceled. */
   async create(password: string): Promise<boolean> {
     const createdAt = new Date().toISOString();
+    // Taken first: a change saved meanwhile then counts as not backed up.
+    const contents = this.contents();
     // One transaction, so the parts belong together.
     const snapshot = await this.storage.runInTransaction(
       SNAPSHOT_SCOPES,
@@ -104,7 +122,12 @@ export class BackupService {
     if (!(await saveBackupFile(name, file))) {
       return false;
     }
-    await this.setLastBackup(createdAt);
+    await this.storage.runInTransaction(['meta'], async () => {
+      await this.storage.putMeta({ key: LAST_BACKUP_KEY, value: createdAt });
+      await this.storage.putMeta({ key: BACKED_UP_KEY, value: contents });
+    });
+    this.lastBackup.set(createdAt);
+    this.backedUp.set(contents);
     return true;
   }
 
@@ -119,10 +142,13 @@ export class BackupService {
     return { createdAt, snapshot: { ...(snapshot as Snapshot), groups } };
   }
 
-  /** Replaces everything in the app. If it fails, nothing changes. */
+  /**
+   * Replaces everything in the app. If it fails, nothing changes. Nothing else
+   * may be saved meanwhile: it would write replaced data back afterwards.
+   */
   async restore({ createdAt, snapshot }: OpenedBackup): Promise<void> {
     const { storage } = this;
-    await storage.runInTransaction(SNAPSHOT_SCOPES, async () => {
+    await storage.runInTransaction([...SNAPSHOT_SCOPES, 'meta'], async () => {
       for (const { id } of await storage.listPeople()) {
         await storage.deletePerson(id);
       }
@@ -156,20 +182,25 @@ export class BackupService {
       if (snapshot.settings) {
         await storage.putSettings(snapshot.settings);
       }
+      // An unfinished entry may mention people who are gone now.
+      await this.draft.clear();
+      await storage.putMeta({ key: LAST_BACKUP_KEY, value: createdAt });
     });
-    await Promise.all([
-      this.journal.load(),
-      this.people.load(),
-      this.groups.load(),
-      this.settings.load(),
-    ]);
-    // It may mention people who are gone now.
-    await this.draft.clear();
-    await this.setLastBackup(createdAt);
-  }
-
-  private async setLastBackup(at: string): Promise<void> {
-    await this.storage.putMeta({ key: LAST_BACKUP_KEY, value: at });
-    this.lastBackup.set(at);
+    // It's restored from here on, so a failure mustn't be reported as one.
+    try {
+      await Promise.all([
+        this.journal.load(),
+        this.people.load(),
+        this.groups.load(),
+        this.settings.load(),
+      ]);
+      this.lastBackup.set(createdAt);
+      const contents = this.contents();
+      await storage.putMeta({ key: BACKED_UP_KEY, value: contents });
+      this.backedUp.set(contents);
+    } catch (error: unknown) {
+      console.error(error);
+      restartApp();
+    }
   }
 }

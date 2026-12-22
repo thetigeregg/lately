@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import type { Group, GroupDetails } from '../core/models/group';
-import { latest } from '../core/utils/day.util';
+import { byId } from '../core/utils/by-id.util';
 
 /** Groups, kept in memory like PeopleService. Writes reach storage first. */
 @Injectable({ providedIn: 'root' })
@@ -20,9 +20,9 @@ export class GroupsService {
     this.allGroups.set(await this.storage.listGroups());
   }
 
-  /** When a group was last added or changed, or an empty string. */
-  lastChange(): string {
-    return latest(this.allGroups());
+  /** Everything kept here, for noticing changes since a backup. */
+  contents(): unknown {
+    return byId(this.allGroups());
   }
 
   find(id: string): Group | undefined {

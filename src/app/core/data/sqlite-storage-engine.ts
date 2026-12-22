@@ -33,6 +33,8 @@ interface PayloadRow {
 export class SqliteStorageEngine implements StorageEngine {
   private transactionQueue: Promise<unknown> = Promise.resolve();
   private activeScope: ReadonlySet<StorageScope> | null = null;
+  /** Set when a rollback failed: later writes could join, and be lost with, its transaction. */
+  private stuck = false;
 
   constructor(private readonly connection: SqliteConnection) {}
 
@@ -53,7 +55,10 @@ export class SqliteStorageEngine implements StorageEngine {
             await this.connection.commitTransaction();
             return result;
           } catch (error: unknown) {
-            await this.connection.rollbackTransaction().catch(() => undefined);
+            await this.connection.rollbackTransaction().catch((rollbackError: unknown) => {
+              console.error(rollbackError);
+              this.stuck = true;
+            });
             throw error;
           }
         } finally {
@@ -176,7 +181,11 @@ export class SqliteStorageEngine implements StorageEngine {
   }
 
   private enqueue<R>(operation: () => Promise<R>): Promise<R> {
-    const queued = this.transactionQueue.then(operation, operation);
+    const run = (): Promise<R> =>
+      this.stuck
+        ? Promise.reject(new Error("Lately can't save right now. Close the app and open it again."))
+        : operation();
+    const queued = this.transactionQueue.then(run, run);
     this.transactionQueue = queued.catch(() => undefined);
     return queued;
   }

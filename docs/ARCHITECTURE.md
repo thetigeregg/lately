@@ -29,6 +29,7 @@ There is no deployed web version and, for now, no over-the-air updates.
 
 - The phone holds the only live copy of the data.
 - Everything goes through `StorageEngine`, and both engines pass one contract suite.
+- If undoing a failed transaction fails too, SQLite storage refuses to go on until the app is reopened, since later writes could be lost with it.
 - If SQLite can't be opened, startup stops with a message. The sister apps fall back to a second database and recover through sync, which Lately doesn't have.
 - The database is excluded from iCloud device backups (`iosExcludeFromBackup`).
 - It relies on iOS file protection; it isn't separately encrypted.
@@ -37,8 +38,9 @@ There is no deployed web version and, for now, no over-the-air updates.
 
 - There's no server. Settings makes one file with everything except an unfinished log entry, and the iOS share sheet saves it wherever the owner likes.
 - The file is encrypted with AES-256-GCM. The key comes from the password through PBKDF2 (SHA-256, 600,000 rounds), using the web view's own crypto. The password isn't stored; without it the file can't be opened.
-- `lastBackup` is recorded only once the share sheet reports that the file was saved.
-- Restoring replaces everything in one transaction, so a failure changes nothing.
+- `lastBackup` is recorded only once the share sheet reports that the file was saved, along with a fingerprint of the data, which is how Today notices that something changed since.
+- The encrypted file stays in the app's cache until the next backup, because the share sheet can stay open after reporting a cancel.
+- Restoring replaces everything in one transaction, so a failure changes nothing. The app can't be used meanwhile: anything saved would write replaced data back.
 - When stored data changes shape, old backups must still restore: services fill in missing fields when loading.
 
 ## Decisions

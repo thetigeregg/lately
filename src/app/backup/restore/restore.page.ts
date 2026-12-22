@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBackButton,
@@ -46,6 +53,7 @@ export class RestorePage {
   private readonly backups = inject(BackupService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
+  private readonly document = inject(DOCUMENT);
   private readonly file = signal<File | null>(null);
 
   readonly password = signal('');
@@ -102,12 +110,22 @@ export class RestorePage {
       return;
     }
     this.busy.set(true);
-    const restored = await this.dialogs.attempt(
-      () => this.backups.restore(backup),
-      "Couldn't restore"
-    );
+    // Nothing may be changed elsewhere in the app until it's done.
+    const { body } = this.document;
+    body.toggleAttribute('inert', true);
+    const restored = await this.dialogs.attempt(async () => {
+      try {
+        await this.backups.restore(backup);
+      } finally {
+        body.toggleAttribute('inert', false);
+      }
+    }, "Couldn't restore");
     this.busy.set(false);
     if (restored) {
+      // This page stays in the Settings tab, so don't offer the backup again.
+      this.opened.set(null);
+      this.file.set(null);
+      this.password.set('');
       await this.nav.navigateRoot('/tabs/people');
     }
   }

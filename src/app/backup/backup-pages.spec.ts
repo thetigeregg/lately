@@ -100,8 +100,17 @@ describe('backup pages', () => {
     await page.restore(opened);
     expect(backups.restore).not.toHaveBeenCalled();
     dialogs.confirm.mockResolvedValueOnce(true);
+    backups.restore.mockImplementationOnce(() => {
+      expect(document.body.hasAttribute('inert')).toBe(true);
+      return Promise.reject(new Error('disk full'));
+    });
+    await page.restore(opened);
+    expect(document.body.hasAttribute('inert')).toBe(false);
+    expect(page.opened()).toBe(opened);
+    dialogs.confirm.mockResolvedValueOnce(true);
     await page.restore(opened);
     expect(backups.restore).toHaveBeenCalledWith(opened);
+    expect([page.opened(), page.password(), page.fileName()]).toEqual([null, '', '']);
     expect(nav.navigateRoot).toHaveBeenCalledWith('/tabs/people');
   });
 });

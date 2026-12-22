@@ -16,6 +16,8 @@ import { encryptBackup } from './backup-crypto';
 import { BackupService } from './backup.service';
 
 const files = vi.hoisted(() => ({ save: vi.fn() }));
+const restart = vi.hoisted(() => vi.fn());
+vi.mock('../core/utils/restart.util', () => ({ restartApp: restart }));
 vi.mock('./backup-file', () => ({ saveBackupFile: files.save }));
 vi.mock(
   '../core/data/storage-transaction-context',
@@ -39,6 +41,7 @@ describe('BackupService', () => {
   let settings: SettingsService;
 
   beforeEach(() => {
+    restart.mockReset();
     files.save.mockReset().mockResolvedValue(true);
     TestBed.configureTestingModule({
       providers: [
@@ -123,6 +126,8 @@ describe('BackupService', () => {
     expect(settings.settings().nudges.maxPeople).toBe(4);
     expect(await TestBed.inject(LogDraftService).load()).toBeNull();
     expect(backups.lastBackup()).toBe(madeAt);
+    expect(backups.isDue(inDays(400))).toBe(false);
+    expect(restart).not.toHaveBeenCalled();
   });
 
   it('restores a backup made before there were groups', async () => {
@@ -156,6 +161,15 @@ describe('BackupService', () => {
     expect(journal.history(people.search('Nina')[0].id)).toHaveLength(1);
   });
 
+  it("starts over instead of reporting failure when it can't show what it restored", async () => {
+    await addNinaAndLeo();
+    const opened = await backups.open(await savedFile(), PASSWORD);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(people, 'load').mockRejectedValueOnce(new Error('no'));
+    await backups.restore(opened);
+    expect(restart).toHaveBeenCalled();
+  });
+
   it("isn't recorded when canceled", async () => {
     await addNinaAndLeo();
     files.save.mockResolvedValue(false);
@@ -174,9 +188,24 @@ describe('BackupService', () => {
     const ninaId = await addNinaAndLeo();
     await savedFile();
     expect(backups.isDue(inDays(60))).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 5));
     await people.setReminder(ninaId, { skippedOn: today() });
     expect(backups.isDue(inDays(29))).toBe(false);
     expect(backups.isDue(inDays(30))).toBe(true);
+  });
+
+  it('notices removed connections, deletions, and changed settings', async () => {
+    const ninaId = await addNinaAndLeo();
+    const changes = [
+      () => people.disconnect(people.connectionsOf(ninaId)[0].relationshipId),
+      () => journal.removeThread(journal.openThreads(ninaId)[0].id),
+      () => settings.update({ birthdays: { time: '10:30' } }),
+    ];
+    for (const change of changes) {
+      await savedFile();
+      await backups.load();
+      expect(backups.isDue(inDays(60))).toBe(false);
+      await change();
+      expect(backups.isDue(inDays(60))).toBe(true);
+    }
   });
 });

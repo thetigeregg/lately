@@ -98,8 +98,11 @@ export class NotificationsService {
   private async reschedule(): Promise<void> {
     const settings = this.settings.settings();
     const wanted = settings.nudges.enabled || settings.birthdays.enabled;
-    // Scheduling without permission would ask for it.
-    const allowed = (await LocalNotifications.checkPermissions()).display === 'granted';
+    const { display } = await LocalNotifications.checkPermissions();
+    // Turned on without being asked yet: restored from another phone's backup.
+    const allowed =
+      display === 'granted' ||
+      (wanted && display.startsWith('prompt') && (await this.requestPermission()));
     const planned = allowed
       ? planNotifications(
           this.people.reminderContexts(),

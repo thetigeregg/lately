@@ -6,7 +6,8 @@ import type {
   Thread,
   ThreadDetails,
 } from '../core/models/journal';
-import { latest, today } from '../core/utils/day.util';
+import { byId } from '../core/utils/by-id.util';
+import { today } from '../core/utils/day.util';
 
 /**
  * Threads and the contact log, kept in memory like PeopleService. Writes reach
@@ -24,9 +25,9 @@ export class JournalService {
     this.interactions.set(await this.storage.listInteractions());
   }
 
-  /** When a thread or contact was last added or changed, or an empty string. */
-  lastChange(): string {
-    return latest([...this.threads(), ...this.interactions()]);
+  /** Everything kept here, for noticing changes since a backup. */
+  contents(): unknown {
+    return [byId(this.threads()), byId(this.interactions())];
   }
 
   findThread(id: string): Thread | undefined {

@@ -26,11 +26,6 @@ export function today(): string {
   return toDay(new Date());
 }
 
-/** The latest `updatedAt`, or an empty string when there's nothing. */
-export function latest(items: readonly { updatedAt: string }[]): string {
-  return items.reduce((last, { updatedAt }) => (updatedAt > last ? updatedAt : last), '');
-}
-
 /** "March 3, 1990", or "March 3" for `--MM-DD` (no year). */
 export function formatDay(day: string): string {
   const match = /^(\d{4}|-)-(\d{2})-(\d{2})$/.exec(day);

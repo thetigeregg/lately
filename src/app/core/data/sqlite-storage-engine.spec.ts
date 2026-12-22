@@ -137,6 +137,20 @@ describeStorageEngineContract('SqliteStorageEngine', async () => {
   };
 });
 
+describe('SqliteStorageEngine after a failed rollback', () => {
+  it("refuses to go on, since later saves wouldn't last", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const connection = await InProcessSqliteConnection.create();
+    const engine = new SqliteStorageEngine(connection);
+    vi.spyOn(connection, 'rollbackTransaction').mockRejectedValueOnce(new Error('I/O error'));
+    await expect(
+      engine.runInTransaction(['meta'], () => Promise.reject(new Error('disk full')))
+    ).rejects.toThrow('disk full');
+    await expect(engine.putMeta({ key: 'a', value: '1' })).rejects.toThrow('open it again');
+    await connection.close();
+  });
+});
+
 describe('SQLite schema version', () => {
   // The plugin opens the database at SQLITE_SCHEMA_VERSION and runs only the
   // upgrades up to it, so an entry added without a bump never runs on iOS.

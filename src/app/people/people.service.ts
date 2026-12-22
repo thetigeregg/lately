@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
-import { latest } from '../core/utils/day.util';
+import { byId } from '../core/utils/by-id.util';
 import { searchable } from '../core/utils/text.util';
 import { GroupsService } from '../groups/groups.service';
 import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
@@ -72,9 +72,9 @@ export class PeopleService {
     this.relationships.set(await this.storage.listRelationships());
   }
 
-  /** When anyone was last added or changed, or an empty string. */
-  lastChange(): string {
-    return latest(this.allPeople());
+  /** Everything kept here, for noticing changes since a backup. */
+  contents(): unknown {
+    return [byId(this.allPeople()), byId(this.relationships())];
   }
 
   find(id: string): Person | undefined {

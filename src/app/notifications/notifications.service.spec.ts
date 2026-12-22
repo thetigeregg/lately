@@ -18,6 +18,7 @@ const plugin = vi.hoisted(() => ({
   native: true,
   display: 'granted',
   pending: [] as { id: number }[],
+  request: vi.fn(),
   schedule: vi.fn(),
   cancel: vi.fn(),
   addListener: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock('../core/utils/native-platform.util', () => ({ isNativePlatform: () => p
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
     checkPermissions: () => Promise.resolve({ display: plugin.display }),
-    requestPermissions: () => Promise.resolve({ display: plugin.display }),
+    requestPermissions: plugin.request,
     getPending: () => Promise.resolve({ notifications: plugin.pending }),
     schedule: plugin.schedule,
     cancel: plugin.cancel,
@@ -47,6 +48,7 @@ describe('NotificationsService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     Object.assign(plugin, { native: true, display: 'granted', pending: [] });
+    plugin.request.mockImplementation(() => Promise.resolve({ display: plugin.display }));
     TestBed.configureTestingModule({
       providers: [
         { provide: STORAGE_ENGINE, useValue: { putPerson: saved, putSettings: saved } },
@@ -86,7 +88,21 @@ describe('NotificationsService', () => {
     await service.refresh();
     expect(plugin.schedule).not.toHaveBeenCalled();
     expect(service.problem()).toBe('blocked');
+    expect(plugin.request).not.toHaveBeenCalled();
     expect(await service.requestPermission()).toBe(false);
+  });
+
+  it('asks when reminders are on but iOS never asked, as after a restore', async () => {
+    plugin.display = 'prompt';
+    plugin.request.mockResolvedValue({ display: 'granted' });
+    await service.refresh();
+    expect(plugin.schedule).toHaveBeenCalled();
+    expect(service.problem()).toBeNull();
+
+    plugin.request.mockClear();
+    await settings.update({ nudges: { enabled: false } });
+    await service.refresh();
+    expect(plugin.request).not.toHaveBeenCalled();
   });
 
   it('reports a failure, and recovers on the next try', async () => {
