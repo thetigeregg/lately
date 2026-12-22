@@ -1,0 +1,103 @@
+import type { UserSettings } from '../core/models/settings';
+import { toDay } from '../core/utils/day.util';
+import { nextBirthday, suggestPeople, type PersonContext } from '../today/today-planner';
+
+/** How far ahead catch-up reminders are planned. Opening the app plans further. */
+const PLAN_DAYS = 28;
+/** iOS keeps only 64 waiting notifications: up to 28 daily reminders, these, and the last one. */
+const MAX_BIRTHDAYS = 30;
+/** The plugin delivers anything already past at once, so leave time to schedule it. */
+const MIN_LEAD_MS = 60_000;
+
+export interface PlannedNotification {
+  at: Date;
+  text: string;
+  /** Where tapping it goes. */
+  url: string;
+}
+
+/**
+ * The notifications to have waiting, assuming nothing changes until they're
+ * due. Only names are included, because they show on the lock screen.
+ */
+export function planNotifications(
+  contexts: readonly PersonContext[],
+  settings: UserSettings,
+  now: Date
+): PlannedNotification[] {
+  const earliest = new Date(now.getTime() + MIN_LEAD_MS);
+  return [
+    ...planNudges(contexts, settings.nudges, earliest),
+    ...planBirthdays(contexts, settings.birthdays, earliest),
+  ];
+}
+
+function planNudges(
+  contexts: readonly PersonContext[],
+  { enabled, weekdays, time, maxPeople }: UserSettings['nudges'],
+  earliest: Date
+): PlannedNotification[] {
+  if (!enabled || contexts.length === 0) {
+    return [];
+  }
+  const planned: PlannedNotification[] = [];
+  // One more week always holds the first reminder day past the plan.
+  for (let days = 0; days < PLAN_DAYS + 7; days++) {
+    const at = atTime(earliest, days, time);
+    if (at < earliest || !weekdays.includes(at.getDay())) {
+      continue;
+    }
+    if (days >= PLAN_DAYS) {
+      planned.push({ at, text: 'Open Lately to keep reminders going', url: '/tabs/today' });
+      break;
+    }
+    const names = suggestPeople(contexts, toDay(at))
+      .slice(0, maxPeople)
+      .map(({ person }) => person.name);
+    if (names.length > 0) {
+      planned.push({ at, text: `Time to catch up with ${listNames(names)}`, url: '/tabs/today' });
+    }
+  }
+  return planned;
+}
+
+function planBirthdays(
+  contexts: readonly PersonContext[],
+  { enabled, time }: UserSettings['birthdays'],
+  earliest: Date
+): PlannedNotification[] {
+  if (!enabled) {
+    return [];
+  }
+  // Today's birthdays are next year's once the time has passed.
+  const from = atTime(earliest, atTime(earliest, 0, time) < earliest ? 1 : 0, time);
+  return contexts
+    .flatMap(({ person }) => {
+      if (!person.birthday || person.paused || person.kind !== 'keepInTouch') {
+        return [];
+      }
+      const [year, month, date] = nextBirthday(person.birthday, toDay(from))
+        .day.split('-')
+        .map(Number);
+      return [
+        {
+          at: atTime(new Date(year, month - 1, date), 0, time),
+          text: `It's ${person.name}'s birthday`,
+          url: `/tabs/people/${person.id}`,
+        },
+      ];
+    })
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .slice(0, MAX_BIRTHDAYS);
+}
+
+/** `HH:mm` local time, `days` after `date`. */
+function atTime(date: Date, days: number, time: string): Date {
+  const [hours, minutes] = time.split(':').map(Number);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, hours, minutes);
+}
+
+/** "Nina", "Nina and Theo", "Nina, Theo, and Ray". */
+function listNames(names: readonly string[]): string {
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+}

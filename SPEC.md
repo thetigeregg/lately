@@ -89,8 +89,10 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 
 - Each keep-in-touch person or group has a rhythm: weekly, monthly, quarterly, or custom.
 - Days, times, and maximum people per nudge are configurable, with optional overrides per person.
-- Default: one or two people, twice a week _(proposed)_.
-- Birthdays and dated threads can trigger nudges outside the normal rhythm _(proposed)_.
+- Default: up to two people, Sunday and Wednesday at 18:00. Nothing is sent if nobody's due.
+- Birthdays have their own reminder that morning, for keep-in-touch people who aren't paused.
+- Notifications show only names. A nudge opens Today; a birthday opens that person.
+- Dated threads can trigger nudges outside the normal rhythm _(proposed)_.
 - Each nudge offers: log it, snooze, or skip. People can also be paused.
 - After repeated dismissals, suggest a smaller step (message instead of call) or a slower rhythm.
 

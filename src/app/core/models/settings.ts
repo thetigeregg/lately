@@ -1,17 +1,28 @@
-/** When nudges are sent and how many people each one suggests (SPEC.md → Nudges). */
+/** When catch-up reminders are sent and how many people are suggested (SPEC.md → Nudges). */
 export interface NudgeSettings {
-  /** Days nudges are sent, 0 = Sunday … 6 = Saturday. */
+  /** Whether reminders are sent. Today suggests people either way. */
+  enabled: boolean;
+  /** Days reminders are sent, 0 = Sunday … 6 = Saturday; never empty. */
   weekdays: number[];
   /** Local time of day, 24-hour `HH:mm`. */
   time: string;
-  /** The most people one nudge suggests. */
+  /** The most people one reminder, or Today, suggests at first. */
   maxPeople: number;
+}
+
+export interface BirthdaySettings {
+  enabled: boolean;
+  /** Local time of day, 24-hour `HH:mm`. */
+  time: string;
 }
 
 export interface UserSettings {
   nudges: NudgeSettings;
+  birthdays: BirthdaySettings;
 }
 
+/** Reminders start off, because turning them on is what asks for permission. */
 export const DEFAULT_SETTINGS: UserSettings = {
-  nudges: { weekdays: [0, 3], time: '18:00', maxPeople: 2 },
+  nudges: { enabled: false, weekdays: [0, 3], time: '18:00', maxPeople: 2 },
+  birthdays: { enabled: false, time: '09:00' },
 };

@@ -1,0 +1,146 @@
+import { TestBed } from '@angular/core/testing';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subject } from 'rxjs';
+import { vi } from 'vitest';
+import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import { newPersonDetails } from '../core/models/person';
+import { PeopleService } from '../people/people.service';
+import { SettingsService } from '../settings/settings.service';
+import { NotificationsService } from './notifications.service';
+
+interface Scheduled {
+  id: number;
+  body: string;
+}
+type Tap = (event: { notification: { extra?: unknown } }) => void;
+
+const plugin = vi.hoisted(() => ({
+  native: true,
+  display: 'granted',
+  pending: [] as { id: number }[],
+  schedule: vi.fn(),
+  cancel: vi.fn(),
+  addListener: vi.fn(),
+}));
+
+vi.mock('../core/utils/native-platform.util', () => ({ isNativePlatform: () => plugin.native }));
+vi.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: () => Promise.resolve({ display: plugin.display }),
+    requestPermissions: () => Promise.resolve({ display: plugin.display }),
+    getPending: () => Promise.resolve({ notifications: plugin.pending }),
+    schedule: plugin.schedule,
+    cancel: plugin.cancel,
+    addListener: plugin.addListener,
+  },
+}));
+
+const saved = (): Promise<void> => Promise.resolve();
+
+describe('NotificationsService', () => {
+  const events = new Subject<unknown>();
+  const navigateByUrl = vi.fn(() => Promise.resolve(true));
+  let service: NotificationsService;
+  let people: PeopleService;
+  let settings: SettingsService;
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    Object.assign(plugin, { native: true, display: 'granted', pending: [] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: STORAGE_ENGINE, useValue: { putPerson: saved, putSettings: saved } },
+        { provide: Router, useValue: { events, navigateByUrl } },
+      ],
+    });
+    service = TestBed.inject(NotificationsService);
+    people = TestBed.inject(PeopleService);
+    settings = TestBed.inject(SettingsService);
+    await people.add(newPersonDetails('Nina', 'keepInTouch'));
+    await settings.update({ nudges: { enabled: true } });
+  });
+
+  function lastScheduled(): Scheduled[] {
+    const [{ notifications }] = plugin.schedule.mock.lastCall as [{ notifications: Scheduled[] }];
+    return notifications;
+  }
+
+  it('replaces the old plan and cancels what is left of it', async () => {
+    plugin.pending = [{ id: 1 }, { id: 40 }];
+    await service.refresh();
+    expect(lastScheduled()[0]).toMatchObject({ id: 1, body: 'Time to catch up with Nina' });
+    expect(plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: 40 }] });
+    expect(service.problem()).toBeNull();
+  });
+
+  it('cancels everything once reminders are off', async () => {
+    plugin.pending = [{ id: 1 }];
+    await settings.update({ nudges: { enabled: false } });
+    await service.refresh();
+    expect(plugin.schedule).not.toHaveBeenCalled();
+    expect(plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: 1 }] });
+  });
+
+  it('reports blocked notifications without asking again', async () => {
+    plugin.display = 'denied';
+    await service.refresh();
+    expect(plugin.schedule).not.toHaveBeenCalled();
+    expect(service.problem()).toBe('blocked');
+    expect(await service.requestPermission()).toBe(false);
+  });
+
+  it('reports a failure, and recovers on the next try', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugin.schedule.mockRejectedValueOnce(new Error('no'));
+    await service.refresh();
+    expect(service.problem()).toBe('failed');
+    expect(log).toHaveBeenCalled();
+    await service.refresh();
+    expect(service.problem()).toBeNull();
+  });
+
+  it('plans once more when something changes meanwhile', async () => {
+    const first = service.refresh();
+    await people.add(newPersonDetails('Theo', 'keepInTouch'));
+    void service.refresh();
+    void service.refresh();
+    await first;
+    expect(plugin.schedule).toHaveBeenCalledTimes(2);
+    expect(lastScheduled()[0].body).toBe('Time to catch up with Nina and Theo');
+  });
+
+  it('plans again when data changes or the app is shown', async () => {
+    service.start();
+    TestBed.tick();
+    await vi.waitFor(() => {
+      expect(plugin.schedule).toHaveBeenCalledTimes(1);
+    });
+    await people.add(newPersonDetails('Theo', 'keepInTouch'));
+    TestBed.tick();
+    await vi.waitFor(() => {
+      expect(plugin.schedule).toHaveBeenCalledTimes(2);
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => {
+      expect(plugin.schedule).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  it('opens the right page when tapped, after the first page has loaded', () => {
+    service.start();
+    expect(plugin.addListener).not.toHaveBeenCalled();
+    events.next(new NavigationEnd(1, '/', '/tabs/today'));
+    const tap = plugin.addListener.mock.calls[0][1] as Tap;
+    tap({ notification: { extra: { url: '/tabs/people/nina' } } });
+    tap({ notification: {} });
+    expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/tabs/people/nina');
+  });
+
+  it('does nothing in a browser', async () => {
+    plugin.native = false;
+    service.start();
+    TestBed.tick();
+    expect(await service.requestPermission()).toBe(true);
+    expect(plugin.schedule).not.toHaveBeenCalled();
+  });
+});

@@ -46,7 +46,7 @@
     } @empty {
       <p class="list-note">You're caught up with everyone for now.</p>
     }
-    @if (suggestions().length > maxPeople) {
+    @if (suggestions().length > maxPeople()) {
       <ion-button class="ion-margin-horizontal" fill="clear" (click)="showAll.set(!showAll())">
         {{ showAll() ? 'Show fewer' : 'Show all ' + suggestions().length }}
       </ion-button>

@@ -14,7 +14,9 @@ import { routes } from './app/app.routes';
 import { STORAGE_ENGINE } from './app/core/data/storage-engine';
 import { StorageEngineFactory } from './app/core/data/storage-engine.factory';
 import { JournalService } from './app/journal/journal.service';
+import { NotificationsService } from './app/notifications/notifications.service';
 import { PeopleService } from './app/people/people.service';
+import { SettingsService } from './app/settings/settings.service';
 import { showStartupError } from './app/startup-error';
 
 bootstrapApplication(AppComponent, {
@@ -28,7 +30,12 @@ bootstrapApplication(AppComponent, {
       const injector = inject(Injector);
       await inject(StorageEngineFactory).initialize();
       // Looked up only now, because they inject STORAGE_ENGINE.
-      await Promise.all([injector.get(PeopleService).load(), injector.get(JournalService).load()]);
+      await Promise.all([
+        injector.get(PeopleService).load(),
+        injector.get(JournalService).load(),
+        injector.get(SettingsService).load(),
+      ]);
+      injector.get(NotificationsService).start();
     }),
     {
       provide: STORAGE_ENGINE,

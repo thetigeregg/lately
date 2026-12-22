@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
-import type { NewsItem } from '../today/today-planner';
+import type { NewsItem, PersonContext } from '../today/today-planner';
 import { JournalService } from '../journal/journal.service';
 import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
 import {
@@ -39,6 +39,15 @@ export class PeopleService {
   );
   readonly keepInTouch = computed(() =>
     this.people().filter((person) => person.kind === 'keepInTouch')
+  );
+
+  /** What Today and reminders go by for everyone I keep in touch with. */
+  readonly reminderContexts = computed((): PersonContext[] =>
+    this.keepInTouch().map((person) => ({
+      person,
+      lastCatchUp: this.journal.lastCatchUp(person.id),
+      news: this.newsAround(person.id),
+    }))
   );
 
   /** Must finish before the app shows people (main.ts). */

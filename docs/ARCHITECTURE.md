@@ -13,11 +13,18 @@ Baseline: PokePaper (`poke-tcg`), the closest sister app because it's local-firs
 | Storage   | SQLite on the phone; IndexedDB (Dexie) in the browser for development | Scaffolded       |
 | Dictation | The iPhone keyboard's own                                             | Nothing to build |
 | Contacts  | Community plugin or our own Swift; test on Capacitor 9 first          | Not started      |
-| Nudges    | Local notifications scheduled on the phone; no Firebase               | Not started      |
+| Nudges    | Local notifications scheduled on the phone; no Firebase               | Done             |
 | Backup    | Encrypted snapshots to one small container on the NAS                 | Not started      |
 | Releases  | GitHub releases and TestFlight, as in the sister apps                 | Not started      |
 
 There is no deployed web version and, for now, no over-the-air updates.
+
+## Notifications
+
+- iOS doesn't run the app to work out who's due, so `notification-planner.ts` plans four weeks ahead, assuming nothing changes. `NotificationsService` replaces the plan whenever data or settings change or the app is opened.
+- The last one planned asks to open the app. iOS keeps at most 64 waiting.
+- `LaunchNotificationTap` (`AppDelegate.swift`) holds the tap that opened the app until Capacitor is ready; otherwise iOS drops it.
+- They're off in the browser. Test them in the simulator or on the phone.
 
 ## Storage
 
@@ -70,6 +77,6 @@ CI, CodeQL, secret scanning, and Dependabot are configured here. The release, Te
 1. Scaffold the app and tooling. **Done.**
 2. Test Apple's model on made-up notes. **Done, and dropped.**
 3. People, relationships, threads, and capture. **Done.**
-4. Nudges and contacts.
+4. Nudges (**done**) and contacts.
 5. Encrypted backup, before entering real data.
 6. GitHub repo, rules, and TestFlight. Can move earlier.

@@ -72,6 +72,7 @@
     "@capacitor-community/sqlite": "^9.0.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@ionic/angular": "^9.1.1",
     "dexie": "^4.4.7",
     "ionicons": "^8.1.1",

@@ -62,6 +62,27 @@ ion-label p.next-up {
   color: var(--ion-color-primary);
 }
 
+/* iOS puts a time at the top left of its field, unlike other inputs. */
+.time-input {
+  div.native-wrapper {
+    align-items: center;
+  }
+
+  input.native-input {
+    height: auto;
+    min-height: 0;
+
+    &::-webkit-date-and-time-value {
+      margin: 0;
+      text-align: end;
+    }
+  }
+}
+
+.settings-problem {
+  color: var(--ion-color-danger);
+}
+
 .person-link {
   color: var(--ion-color-primary);
   text-decoration: none;

@@ -33,11 +33,11 @@ import { addIcons } from 'ionicons';
 import { create } from 'ionicons/icons';
 import type { Thread } from '../core/models/journal';
 import type { Person } from '../core/models/person';
-import { DEFAULT_SETTINGS } from '../core/models/settings';
 import { daysBetween, relativeDay, toDay, today } from '../core/utils/day.util';
 import { JournalService } from '../journal/journal.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
 import { PeopleService } from '../people/people.service';
+import { SettingsService } from '../settings/settings.service';
 import { COMING_UP_DAYS, nextBirthday, suggestPeople } from './today-planner';
 
 /** Who to reach out to and why, what's coming up, and what I promised. */
@@ -70,27 +70,19 @@ import { COMING_UP_DAYS, nextBirthday, suggestPeople } from './today-planner';
 export class TodayPage {
   private readonly people = inject(PeopleService);
   private readonly journal = inject(JournalService);
+  private readonly settings = inject(SettingsService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly actionSheets = inject(ActionSheetController);
 
   readonly relativeDay = relativeDay;
-  readonly maxPeople = DEFAULT_SETTINGS.nudges.maxPeople;
+  readonly maxPeople = computed(() => this.settings.settings().nudges.maxPeople);
   readonly day = signal(today());
   readonly showAll = signal(false);
   readonly hasPeople = computed(() => this.people.keepInTouch().length > 0);
 
-  readonly suggestions = computed(() =>
-    suggestPeople(
-      this.people.keepInTouch().map((person) => ({
-        person,
-        lastCatchUp: this.journal.lastCatchUp(person.id),
-        news: this.people.newsAround(person.id),
-      })),
-      this.day()
-    )
-  );
+  readonly suggestions = computed(() => suggestPeople(this.people.reminderContexts(), this.day()));
   readonly shown = computed(() =>
-    this.showAll() ? this.suggestions() : this.suggestions().slice(0, this.maxPeople)
+    this.showAll() ? this.suggestions() : this.suggestions().slice(0, this.maxPeople())
   );
 
   /** Birthdays and dated news in the next two weeks, soonest first. */

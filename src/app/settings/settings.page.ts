@@ -1,10 +1,101 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  AlertController,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonList,
+  IonListHeader,
+  IonSelect,
+  IonSelectOption,
+  IonTitle,
+  IonToggle,
+  IonToolbar,
+  type InputCustomEvent,
+  type SelectCustomEvent,
+  type ToggleCustomEvent,
+} from '@ionic/angular';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PeopleDialogsService } from '../people/people-dialogs.service';
+import { SettingsService, type SettingsChange } from './settings.service';
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Changes are saved as they're made. */
 @Component({
   selector: 'app-settings',
   templateUrl: 'settings.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent],
+  imports: [
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonList,
+    IonListHeader,
+    IonSelect,
+    IonSelectOption,
+    IonTitle,
+    IonToggle,
+    IonToolbar,
+  ],
 })
-export class SettingsPage {}
+export class SettingsPage {
+  private readonly settings = inject(SettingsService);
+  private readonly notifications = inject(NotificationsService);
+  private readonly dialogs = inject(PeopleDialogsService);
+  private readonly alerts = inject(AlertController);
+
+  readonly weekdayNames = WEEKDAYS;
+  readonly peopleCounts = [1, 2, 3, 4, 5];
+  readonly problem = this.notifications.problem;
+  readonly nudges = computed(() => this.settings.settings().nudges);
+  readonly birthdays = computed(() => this.settings.settings().birthdays);
+  readonly weekdaysText = computed(() => {
+    const { weekdays } = this.nudges();
+    return weekdays.length === WEEKDAYS.length
+      ? 'Every day'
+      : weekdays.map((day) => WEEKDAYS[day].slice(0, 3)).join(', ');
+  });
+
+  save(change: SettingsChange): Promise<boolean> {
+    return this.dialogs.attempt(() => this.settings.update(change));
+  }
+
+  /** Turning reminders on asks for permission first, and stays off without it. */
+  async toggle(kind: 'nudges' | 'birthdays', { target }: ToggleCustomEvent): Promise<void> {
+    const enabled = target.checked;
+    if (enabled === this.settings.settings()[kind].enabled) {
+      return;
+    }
+    const allowed = !enabled || (await this.notifications.requestPermission());
+    if (!allowed) {
+      const alert = await this.alerts.create({
+        header: 'Notifications are off',
+        message:
+          'To get reminders, turn on notifications for Lately in the iPhone Settings app, then try again.',
+        buttons: ['OK'],
+      });
+      await alert.present();
+    }
+    if (!allowed || !(await this.save({ [kind]: { enabled } }))) {
+      target.checked = !enabled;
+    }
+  }
+
+  async setWeekdays({ target }: SelectCustomEvent<number[]>): Promise<void> {
+    const weekdays = [...(target.value as number[])].sort((a, b) => a - b);
+    // Reminders are turned off with their own switch, not by having no days.
+    if (weekdays.length === 0 || !(await this.save({ nudges: { weekdays } }))) {
+      target.value = this.nudges().weekdays;
+    }
+  }
+
+  async setTime(kind: 'nudges' | 'birthdays', { target }: InputCustomEvent): Promise<void> {
+    const time = String(target.value ?? '');
+    if (!/^\d{2}:\d{2}$/.test(time) || !(await this.save({ [kind]: { time } }))) {
+      target.value = this.settings.settings()[kind].time;
+    }
+  }
+}

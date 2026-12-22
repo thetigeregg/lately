@@ -11,8 +11,85 @@
     </ion-toolbar>
   </ion-header>
 
-  <div class="empty-state">
-    <h2>No settings yet</h2>
-    <p>Nudge timing, Face ID, and backup will be set here.</p>
-  </div>
+  @if (problem(); as problem) {
+    <p class="list-note settings-problem">
+      {{
+        problem === 'blocked'
+          ? 'Notifications are off for Lately. To get reminders, turn them on in the iPhone Settings app, under Apps, Lately, Notifications.'
+          : "Your reminders couldn't be scheduled. Close Lately and open it again to retry."
+      }}
+    </p>
+  }
+
+  <ion-list>
+    <ion-list-header>Catching up</ion-list-header>
+    <ion-item>
+      <ion-select
+        label="People at a time"
+        [value]="nudges().maxPeople"
+        (ionChange)="save({ nudges: { maxPeople: $event.detail.value } })"
+      >
+        @for (count of peopleCounts; track count) {
+          <ion-select-option [value]="count">{{ count }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-toggle [checked]="nudges().enabled" (ionChange)="toggle('nudges', $event)">
+        Reminders
+      </ion-toggle>
+    </ion-item>
+    @if (nudges().enabled) {
+      <ion-item>
+        <ion-select
+          label="Days"
+          [multiple]="true"
+          [value]="nudges().weekdays"
+          [selectedText]="weekdaysText()"
+          (ionChange)="setWeekdays($event)"
+        >
+          @for (name of weekdayNames; track name) {
+            <ion-select-option [value]="$index">{{ name }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          label="Time"
+          type="time"
+          class="time-input"
+          [value]="nudges().time"
+          (ionChange)="setTime('nudges', $event)"
+        />
+      </ion-item>
+    }
+  </ion-list>
+  <p class="list-note">
+    {{
+      nudges().enabled
+        ? "You'll be reminded on these days, only if someone's due."
+        : "Today still shows who's due when reminders are off."
+    }}
+  </p>
+
+  <ion-list>
+    <ion-list-header>Birthdays</ion-list-header>
+    <ion-item>
+      <ion-toggle [checked]="birthdays().enabled" (ionChange)="toggle('birthdays', $event)">
+        Birthday reminders
+      </ion-toggle>
+    </ion-item>
+    @if (birthdays().enabled) {
+      <ion-item>
+        <ion-input
+          label="Time"
+          type="time"
+          class="time-input"
+          [value]="birthdays().time"
+          (ionChange)="setTime('birthdays', $event)"
+        />
+      </ion-item>
+    }
+  </ion-list>
+  <p class="list-note">On the day, for people you keep in touch with.</p>
 </ion-content>
