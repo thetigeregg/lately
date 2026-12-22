@@ -14,7 +14,7 @@ Baseline: PokePaper (`poke-tcg`), the closest sister app because it's local-firs
 | Dictation | The iPhone keyboard's own                                             | Nothing to build |
 | Nudges    | Local notifications scheduled on the phone; no Firebase               | Done             |
 | Backup    | Password-protected file, saved by hand; no server                     | Done             |
-| Releases  | GitHub releases and TestFlight, as in the sister apps                 | Not started      |
+| Releases  | Tagged on GitHub, shipped to TestFlight ([RELEASES.md](RELEASES.md))  | Needs setup      |
 
 There is no deployed web version and, for now, no over-the-air updates.
 
@@ -77,9 +77,9 @@ npm run open:ios     # then run the App DEV scheme
 
 ## Repository
 
-Planned as a public GitHub repo with the sister apps' rules. Real people, notes, backups, and keys never go in it.
+A private GitHub repo for now; it may become public. Real people, notes, backups, and keys never go in it.
 
-CI, CodeQL, secret scanning, and Dependabot are configured here. The release, TestFlight, and Claude workflows come with the GitHub setup.
+Pull requests run CI and secret scanning. CodeQL and the Claude workflows are off until enabled ([RELEASES.md](RELEASES.md)).
 
 ## Build order
 
