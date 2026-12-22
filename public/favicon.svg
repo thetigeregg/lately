@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Placeholder mark: two overlapping speech bubbles. -->
+  <rect width="1024" height="1024" fill="#b4533c" />
+  <path d="M300 230h330a100 100 0 0 1 100 100v150a100 100 0 0 1-100 100H420L290 690V580a90 90 0 0 1-90-90V330a100 100 0 0 1 100-100z" fill="#f3c9b5" />
+  <path d="M480 430h250a94 94 0 0 1 94 94v130a94 94 0 0 1-84 93v103L620 748H480a94 94 0 0 1-94-94V524a94 94 0 0 1 94-94z" fill="#ffffff" />
+</svg>

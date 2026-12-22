@@ -1,0 +1,6 @@
+name: Lately CodeQL config
+
+paths-ignore:
+  - www
+  - coverage
+  - "**/node_modules"

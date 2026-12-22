@@ -1,0 +1,33 @@
+/* Core CSS required for Ionic components to work properly */
+@import '@ionic/angular/css/core.css';
+
+/* Basic CSS for apps built with Ionic */
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/display.css';
+
+/* Optional utilities */
+@import '@ionic/angular/css/padding.css';
+@import '@ionic/angular/css/float-elements.css';
+@import '@ionic/angular/css/text-alignment.css';
+@import '@ionic/angular/css/text-transformation.css';
+@import '@ionic/angular/css/flex-utils.css';
+
+/* Follows the system light/dark setting. */
+@import '@ionic/angular/css/palettes/dark.system.css';
+
+.empty-state {
+  padding: 25vh 32px 0;
+  text-align: center;
+
+  p {
+    color: var(--ion-color-medium);
+  }
+}
+
+/* Shown by startup-error.ts when the app can't start (no Ionic components). */
+.startup-error {
+  padding: calc(env(safe-area-inset-top) + 24px) 24px 24px;
+  font-family: -apple-system, system-ui, sans-serif;
+}

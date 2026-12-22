@@ -1,0 +1,130 @@
+# Lately: product spec
+
+**Status:** living draft, started 2026-12-22. Expect details to be added, removed, or changed.
+How it's built is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+Items marked _(proposed)_ are suggested defaults that haven't been explicitly decided.
+
+## Purpose
+
+I live far from many friends and family. Lately should help with two problems:
+
+1. **I don't reach out often enough**, both because I don't think of it and because I put it off.
+2. **I lose the thread** of past conversations and what's going on in people's lives.
+
+It is a personal app for one user, on iPhone (currently a 16 Pro), and will never be released.
+
+## Principles
+
+- **Low upkeep.** It should still be useful when I'm being lazy about it.
+- **Encourage, don't guilt.** No streaks, scores, or red overdue badges.
+- **Give a reason, not just a timer.** Nudges use what's going on in someone's life when possible.
+- **Private.** AI processing stays on the device. Data leaves the phone only for backup to my server or a manual export. No iCloud backup.
+- **AI is optional.** It suggests and I confirm. Everything works without it.
+
+## Core loop
+
+1. **Nudge:** suggests someone, with a reason and an easy first step.
+2. **Prep:** a 10-second recap of their life and what to ask about.
+3. **Connect:** call or text from the app, or see them in person.
+4. **Capture:** log it and type or dictate a few lines.
+5. **Follow up:** open threads feed the next nudge.
+
+## People
+
+Expected scale: 10-30 people to keep in touch with, plus context people.
+
+| Type              | Nudges           | Purpose                                                                            |
+| ----------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| **Keep in touch** | Yes, on a rhythm | People I want to stay connected with                                               |
+| **Context only**  | Never            | Tangential people who matter to someone else's story, such as a friend of a friend |
+
+- A context person needs only a name; a connection to someone is encouraged.
+- They can be created while writing a note about someone else.
+- Anyone can be switched between types at any time without losing data.
+- Context people stay out of the main list, but appear in search and on connected people's pages.
+
+**Person details** (all optional except name): birthday, location/time zone, contact info, preferred way to connect, and lasting facts such as gift ideas, allergies, or touchy subjects.
+
+### iPhone Contacts
+
+- A person can be linked to an iPhone contact, either by importing chosen contacts or by matching someone already in the app. Never a bulk import.
+- Linking is optional; context people often won't have a contact.
+- Name, phone, email, and birthday are pulled from the linked contact.
+- Birthday can be overridden in the app. The override wins and doesn't change the contact.
+
+## Relationships
+
+- People can be connected to me and to each other: spouse, parent, child, sibling, friend, coworker, or a custom label.
+- A relationship appears on both people's pages, worded correctly for each side.
+- Threads from connected people can appear in a recap: "Ask how Dave's baby is doing."
+
+## Groups and families
+
+- A group, such as "Mom and Dad", can have a shared rhythm.
+- Configurable per group: contact with **any member** _(proposed default)_ or **every member** resets the clock.
+- A member can also have their own separate rhythm.
+- One log entry can cover several people.
+- Threads belong to individuals, not groups.
+
+## Threads
+
+A thread is something ongoing in a person's life: a new job, a surgery, a move.
+
+- It is open or resolved, with an optional date and updates over time.
+- A dated thread can prompt a check-in around that date.
+- Threads also cover things I want to tell someone or promised to do.
+- Resolved threads remain in the person's history.
+
+## Capture
+
+- Records who, how (call, text, or visit), when, and an optional note.
+- One free-form note, typed or dictated. Not a form.
+- Can be logged with no note at all, and backdated.
+- Calls and visits reset the clock. For texts, I choose between a real catch-up (resets) and a quick hello (doesn't).
+- The original note is always kept.
+
+## AI assistance (on-device only)
+
+- Suggests threads, people, connections, and dates found in a note. Nothing is saved until I accept or correct it.
+- Suggests openers and short recaps.
+- Asks when unsure, such as which Dave I meant.
+- Quality must be tested on realistic notes before the app relies on it.
+
+## Nudges
+
+- Each keep-in-touch person or group has a rhythm: weekly, monthly, quarterly, or custom.
+- Days, times, and maximum people per nudge are configurable, with optional overrides per person.
+- Default: one or two people, twice a week _(proposed)_.
+- Birthdays and dated threads can trigger nudges outside the normal rhythm _(proposed)_.
+- Each nudge offers: connect, log it, snooze, or skip. People can also be paused.
+- After repeated dismissals, suggest a smaller step (text instead of call) or a slower rhythm.
+
+## Screens
+
+1. **Today:** who to reach out to and why, plus upcoming dates.
+2. **People:** the keep-in-touch list and search across everyone.
+3. **Person:** recap, open threads, connections, facts, and history.
+4. **Capture:** reachable from anywhere.
+5. **Settings:** nudge timing, groups, Face ID lock, backup, and export.
+
+## Data and security
+
+- Backup goes to my server only, never iCloud. Backups are encrypted on the phone, so the server can't read them.
+- App data must also be excluded from the iPhone's own iCloud device backup.
+- Manual export is included in the first version.
+- The app can be locked with Face ID.
+
+## Not in the first version
+
+- Visual relationship map
+- Combined recap for visits with several people
+- Calendar integration
+- Home Screen widgets
+- Sharing with a partner or other users
+- Automatic call or text tracking (iOS restricts access to that history)
+- Accounts, onboarding, cloud AI, and App Store release
+
+## Open questions
+
+- None at the product level right now.
