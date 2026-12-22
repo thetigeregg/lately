@@ -1,0 +1,29 @@
+# Changelog
+
+## v0.2.0 - 2026-12-22
+- a30c979 ci: release to TestFlight from main (#1)
+- 05cd6d2 fix: reopen only notes about that person, and undo a year change (#2)
+- 612790f ci: scan the whole history for secrets, prepare for GitHub
+- a32d7d2 fix(groups): close gaps around members, drafts, and backups
+- f600fe6 fix(today): keep reminders and suggestions accurate
+- 2cb614d fix(journal): log the right person, and stop showing stale days
+- a94cb43 fix(backup): close gaps in saving and restoring
+- 91d63c8 feat(groups): keep in touch with families as one
+- 2a60569 docs: leave the app lock to iOS
+- 1b48024 feat(backup): save and restore password-protected backups
+- a293141 fix(ui): line up dates and times in their fields on iOS
+- 98541e1 docs: drop the Contacts import
+- 4a5c82b feat(notifications): remind me to catch up and of birthdays
+- 1e98197 feat(people): ask roughly when you last caught up
+- f91687d feat(today): show the name first in Coming up
+- 4d8f97f feat(today): suggest who to reach out to and why
+- 71f47a7 feat(people): drop phone numbers, rename text to message
+- 12ca92b feat(people): drop calling and texting from the app
+- 87f7b2c feat(people): show what's next, reorder person page
+- 1fbee41 feat(journal): add threads and contact log
+- 6334d70 refactor: drop AI and lower the iOS minimum to 16
+- cc536f9 feat(people): add people and relationships
+- 434422d test(ai): tighten model scoring, record iPhone results
+- 701719f feat(ai): add on-device model test screen
+- 91c633c chore: scaffold Lately app and tooling
+
