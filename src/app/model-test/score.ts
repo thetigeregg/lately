@@ -54,6 +54,12 @@ export function scoreExtraction(testCase: ModelTestCase, extraction: Extraction)
     );
   }
 
+  problems.push(
+    ...remaining
+      .filter((person) => !testCase.people.some((expected) => sameName(person.name, expected.name)))
+      .map((person) => `extra person: ${person.name}`)
+  );
+
   const source = `${testCase.talkedTo} ${testCase.note}`;
   const names = [
     ...extraction.threads.map((t) => t.person),
@@ -89,13 +95,22 @@ function threadProblems(expected: ExpectedThread, found: ExtractedThread): strin
   if (!sameName(found.person, expected.person)) {
     problems.push(`person is ${found.person}, not ${expected.person}`);
   }
-  if (expected.when === null ? found.when !== null : !includes(found.when, expected.when)) {
+  if (!sameTime(found.when, expected.when)) {
     problems.push(`time is ${found.when ?? 'missing'}, not ${expected.when ?? 'empty'}`);
   }
   if (found.owner !== (expected.owner ?? 'them')) {
     problems.push(`owner is ${found.owner}`);
   }
   return problems;
+}
+
+/** The same time apart from leading words, so "in the spring" is "spring". */
+function sameTime(found: string | null, expected: string | null): boolean {
+  if (found === null || expected === null) {
+    return found === expected;
+  }
+  const core = (text: string): string => normalize(text).replace(/^((on|in|at|by|the) )+/, '');
+  return core(found) === core(expected);
 }
 
 function sameName(a: string, b: string): boolean {

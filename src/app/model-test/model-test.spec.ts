@@ -93,6 +93,24 @@ describe('scoreExtraction', () => {
     ]);
   });
 
+  it('rejects a time with extra words, but not a leading "on"', () => {
+    const score = (when: string) =>
+      scoreExtraction(caseById('correction'), {
+        threads: [{ person: 'Ben', summary: 'flight', when, owner: 'them' }],
+        people: [],
+      }).threadsRight;
+    expect(score('Tuesday, Thursday')).toBe(0);
+    expect(score('on Thursday')).toBe(1);
+  });
+
+  it('reports a place listed as a person', () => {
+    const score = scoreExtraction(caseById('simple'), {
+      threads: [],
+      people: [{ name: 'Denver', relatedTo: 'Sam', relation: 'location' }],
+    });
+    expect(score.problems).toContain('extra person: Denver');
+  });
+
   it('reports missed, extra, and invented items', () => {
     const score = scoreExtraction(caseById('friend-of-friend'), {
       threads: [{ person: 'Zoe', summary: 'Went skiing', when: null, owner: 'them' }],

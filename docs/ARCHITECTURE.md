@@ -6,17 +6,17 @@ Baseline: PokePaper (`poke-tcg`), the closest sister app because it's local-firs
 
 ## Overview
 
-| Part      | Choice                                                                           | Status       |
-| --------- | -------------------------------------------------------------------------------- | ------------ |
-| App       | Angular 22, Ionic 9, Capacitor 9, Node version in `.nvmrc`                       | Scaffolded   |
-| Platform  | iPhone only, iOS 26 or later (Foundation Models and on-device dictation need it) | Scaffolded   |
-| Storage   | SQLite on the phone; IndexedDB (Dexie) in the browser for development            | Scaffolded   |
-| AI        | Apple Foundation Models through `@capacitor/local-llm`                           | Being tested |
-| Dictation | On-device; plugin or our own Swift, to be decided with capture                   | Not started  |
-| Contacts  | Community plugin or our own Swift; test on Capacitor 9 first                     | Not started  |
-| Nudges    | Local notifications scheduled on the phone; no Firebase                          | Not started  |
-| Backup    | Encrypted snapshots to one small container on the NAS                            | Not started  |
-| Releases  | GitHub releases and TestFlight, as in the sister apps                            | Not started  |
+| Part      | Choice                                                                           | Status                     |
+| --------- | -------------------------------------------------------------------------------- | -------------------------- |
+| App       | Angular 22, Ionic 9, Capacitor 9, Node version in `.nvmrc`                       | Scaffolded                 |
+| Platform  | iPhone only, iOS 26 or later (Foundation Models and on-device dictation need it) | Scaffolded                 |
+| Storage   | SQLite on the phone; IndexedDB (Dexie) in the browser for development            | Scaffolded                 |
+| AI        | Apple Foundation Models through `@capacitor/local-llm`                           | Tested; not in capture yet |
+| Dictation | On-device; plugin or our own Swift, to be decided with capture                   | Not started                |
+| Contacts  | Community plugin or our own Swift; test on Capacitor 9 first                     | Not started                |
+| Nudges    | Local notifications scheduled on the phone; no Firebase                          | Not started                |
+| Backup    | Encrypted snapshots to one small container on the NAS                            | Not started                |
+| Releases  | GitHub releases and TestFlight, as in the sister apps                            | Not started                |
 
 There is no deployed web version and, for now, no over-the-air updates.
 
@@ -44,14 +44,21 @@ There is no deployed web version and, for now, no over-the-air updates.
 - The official plugin returns plain text, so the app asks for JSON and validates it. If the format proves unreliable, the alternative is a small Swift plugin using Apple's guided generation.
 - **Model test** (Settings → Model test, temporary): 15 made-up notes, scored automatically.
 
-Simulator results, 2026-12-22 (one run each; the iPhone may use a different model):
+Results on the iPhone 16 Pro (iOS 27), 2026-12-22, one run:
 
-| Prompt                                      | Usable answers | Threads right | People right |
-| ------------------------------------------- | -------------- | ------------- | ------------ |
-| First: an `owner` flag on each thread       | 15 of 15       | 0 of 23       | 6 of 13      |
-| Second: separate lists and a worked example | 15 of 15       | 14 of 23      | 12 of 13     |
+- Usable answers: 15 of 15, in 2.9 seconds on average (1 to 7).
+- Threads completely right (person, time, and owner): **13 of 23**. The app showed 15, but its scoring was too lenient and has since been tightened.
+- People right: 12 of 13, plus 6 entries that weren't new people (such as "Denver" and "realtor").
 
-A thread only counts if its person, time, and owner are all right. The most common mistake was attaching a time from elsewhere in the note.
+It never refused, including notes about surgery, a death, and a breakup.
+
+**Decision:** good enough to suggest, never to save on its own. For capture:
+
+- Run it after the note is saved, so nobody waits for it.
+- Always show the original note beside the suggestions, and make each one quick to accept, fix, or drop.
+- Clean up in code: drop the note's author and the person talked to from `people`, treat the text "null" as empty, and match names to people already in the app.
+- Times are the weakest part. Show them as a guess to confirm, and work out the date in code.
+- It can hide hard news ("had a rough month"), so never replace a note with its summary.
 
 ## iOS targets
 
@@ -77,7 +84,7 @@ CI, CodeQL, secret scanning, and Dependabot are configured here. The release, Te
 ## Build order
 
 1. Scaffold the app and tooling. **Done.**
-2. Test Apple's model on made-up notes. **In progress: needs a run on the iPhone.**
+2. Test Apple's model on made-up notes. **Done.**
 3. People, relationships, threads, and capture.
 4. Nudges and contacts.
 5. Encrypted backup, before entering real data.

@@ -135,7 +135,7 @@ export const MODEL_TEST_CASES: ModelTestCase[] = [
     tests: 'Something finished, plus what comes next',
     talkedTo: 'Uncle Ray',
     note: "Uncle Ray's hip operation went well. He starts physical therapy on Monday.",
-    threads: [{ person: 'Uncle Ray', keywords: ['therapy', 'hip', 'operation'], when: 'Monday' }],
+    threads: [{ person: 'Uncle Ray', keywords: ['therapy'], when: 'Monday' }],
     people: [],
   },
   {
