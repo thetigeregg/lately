@@ -26,12 +26,12 @@ function context(
     target: person,
     last: lastCaughtUp(person, logged),
     waitingFor: '',
-    news,
+    news: news.map((item) => ({ ...item, talkedOn: item.talkedOn || (lastDay ?? '') })),
   };
 }
 
 function news(title: string, day: string | null, about = ''): NewsItem {
-  return { thread: { title, day } as Thread, about };
+  return { thread: { title, day } as Thread, about, talkedOn: '' };
 }
 
 function names(...contexts: ReminderContext[]): string[] {
@@ -120,6 +120,8 @@ describe('nextBirthday', () => {
     ['--01-02', '2026-12-22', '2027-01-02', null],
     ['2000-02-29', '2027-01-01', '2027-02-28', 27],
     ['2000-02-29', '2028-01-01', '2028-02-29', 28],
+    ['2027-12-30', '2026-12-22', '2027-12-30', 0],
+    ['2028-01-02', '2026-12-22', '2028-01-02', 0],
   ])('%s from %s', (birthday, from, day, age) => {
     expect(nextBirthday(birthday, from)).toEqual({ day, age });
   });

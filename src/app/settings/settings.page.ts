@@ -61,6 +61,9 @@ export class SettingsPage {
     const at = this.backups.lastBackup();
     return at ? relativeDay(toDay(new Date(at))) : '';
   });
+  /** What each switch was last set to, while that's being saved. */
+  private readonly switching = new Map<'nudges' | 'birthdays', boolean>();
+
   readonly weekdayNames = WEEKDAYS;
   readonly peopleCounts = [1, 2, 3, 4, 5];
   readonly problem = this.notifications.problem;
@@ -80,10 +83,24 @@ export class SettingsPage {
   /** Turning reminders on asks for permission first, and stays off without it. */
   async toggle(kind: 'nudges' | 'birthdays', { target }: ToggleCustomEvent): Promise<void> {
     const enabled = target.checked;
-    if (enabled === this.settings.settings()[kind].enabled) {
+    if (enabled === (this.switching.get(kind) ?? this.settings.settings()[kind].enabled)) {
       return;
     }
-    const allowed = !enabled || (await this.notifications.requestPermission());
+    this.switching.set(kind, enabled);
+    const switchedAgain = (): boolean => this.switching.get(kind) !== enabled;
+
+    const allowed = !enabled || (await this.requestPermission());
+    if (switchedAgain()) {
+      return;
+    }
+    const saved = allowed && (await this.save({ [kind]: { enabled } }));
+    if (switchedAgain()) {
+      return;
+    }
+    this.switching.delete(kind);
+    if (!saved) {
+      target.checked = !enabled;
+    }
     if (!allowed) {
       const alert = await this.alerts.create({
         header: 'Notifications are off',
@@ -93,8 +110,11 @@ export class SettingsPage {
       });
       await alert.present();
     }
-    if (!allowed || !(await this.save({ [kind]: { enabled } }))) {
-      target.checked = !enabled;
+  }
+
+  async setMaxPeople({ target }: SelectCustomEvent<number>): Promise<void> {
+    if (!(await this.save({ nudges: { maxPeople: target.value as number } }))) {
+      target.value = this.nudges().maxPeople;
     }
   }
 
@@ -110,6 +130,15 @@ export class SettingsPage {
     const time = String(target.value ?? '');
     if (!/^\d{2}:\d{2}$/.test(time) || !(await this.save({ [kind]: { time } }))) {
       target.value = this.settings.settings()[kind].time;
+    }
+  }
+
+  private async requestPermission(): Promise<boolean> {
+    try {
+      return await this.notifications.requestPermission();
+    } catch (error: unknown) {
+      console.error(error);
+      return false;
     }
   }
 }

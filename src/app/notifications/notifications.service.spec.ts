@@ -11,6 +11,7 @@ import { NotificationsService } from './notifications.service';
 interface Scheduled {
   id: number;
   body: string;
+  schedule: unknown;
 }
 type Tap = (event: { notification: { extra?: unknown } }) => void;
 
@@ -73,6 +74,15 @@ describe('NotificationsService', () => {
     expect(lastScheduled()[0]).toMatchObject({ id: 1, body: 'Time to catch up with Nina' });
     expect(plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: 40 }] });
     expect(service.problem()).toBeNull();
+  });
+
+  it('schedules by local calendar, so a new time zone keeps the hour', async () => {
+    vi.useFakeTimers({ now: new Date(2027, 2, 1, 12), toFake: ['Date'] });
+    await service.refresh();
+    vi.useRealTimers();
+    expect(lastScheduled()[0].schedule).toEqual({
+      on: { year: 2027, month: 3, day: 3, hour: 18, minute: 0 },
+    });
   });
 
   it('cancels everything once reminders are off', async () => {

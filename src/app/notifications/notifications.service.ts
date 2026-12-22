@@ -121,7 +121,17 @@ export class NotificationsService {
           // Without a title, iOS shows the app's name.
           title: '',
           body: text,
-          schedule: { at },
+          // By calendar rather than `at`, which counts down and so arrives at the
+          // wrong hour in another time zone. With the year, it doesn't repeat.
+          schedule: {
+            on: {
+              year: at.getFullYear(),
+              month: at.getMonth() + 1,
+              day: at.getDate(),
+              hour: at.getHours(),
+              minute: at.getMinutes(),
+            },
+          },
           extra: { url },
         })),
       });

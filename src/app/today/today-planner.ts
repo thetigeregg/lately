@@ -13,6 +13,8 @@ export interface NewsItem {
   thread: Thread;
   /** Whose news it is, such as "Leo (child)"; empty for the person's own. */
   about: string;
+  /** The last catch-up where it could have come up, or empty. */
+  talkedOn: string;
 }
 
 /** What a person and a group have in common for reminders. */
@@ -61,9 +63,10 @@ function rank(
 
   const since = [last?.day ?? '', target.skippedOn ?? ''].sort().at(-1) ?? '';
   const happened = news.filter(
-    ({ thread }) =>
+    ({ thread, talkedOn }) =>
       thread.day &&
-      thread.day > since &&
+      thread.day > talkedOn &&
+      thread.day > (target.skippedOn ?? '') &&
       thread.day < day &&
       daysBetween(thread.day, day) <= ASK_ABOUT_DAYS
   );
@@ -90,6 +93,8 @@ export function nextBirthday(birthday: string, day: string): { day: string; age:
     const lastDate = new Date(year, month, 0).getDate();
     return toDay(new Date(year, month - 1, Math.min(date, lastDate)));
   };
-  const year = inYear(thisYear) >= day ? thisYear : thisYear + 1;
+  const upcoming = inYear(thisYear) >= day ? thisYear : thisYear + 1;
+  // A due date is a birthday from that year on.
+  const year = Math.max(upcoming, bornIn ?? 0);
   return { day: inYear(year), age: bornIn === null ? null : year - bornIn };
 }

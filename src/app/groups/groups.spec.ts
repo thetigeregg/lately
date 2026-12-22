@@ -8,11 +8,12 @@ import { DexieStorageEngine } from '../core/data/dexie-storage-engine';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import type { GroupDetails } from '../core/models/group';
 import { newPersonDetails, type Person } from '../core/models/person';
-import { today } from '../core/utils/day.util';
+import { toDay, today } from '../core/utils/day.util';
 import { JournalService } from '../journal/journal.service';
 import { LogPage } from '../journal/log/log.page';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
 import { PeopleService } from '../people/people.service';
+import { suggestPeople } from '../today/today-planner';
 import { GroupFormPage } from './group-form/group-form.page';
 import { GroupPage } from './group/group.page';
 import { GroupsService } from './groups.service';
@@ -144,6 +145,29 @@ describe('groups', () => {
     expect(people.newsAroundGroup(group)).toMatchObject([
       { about: 'Dad', thread: { title: 'Knee' } },
     ]);
+  });
+
+  it('stop asking about news once it could have come up', async () => {
+    const day = (daysAgo: number): string => {
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+      return toDay(date);
+    };
+    const group = await groups.add(parents({ catchUpWith: 'everyone' }));
+    await log([mom.id, dad.id], day(5));
+    await journal.addThread({ personId: mom.id, kind: 'theirs', title: 'Knee', day: day(3) });
+    const suggested = (): string[] =>
+      suggestPeople(people.reminderContexts(), today()).map(({ target }) => target.name);
+    expect(suggested()).toEqual(['Parents']);
+
+    // Reaching Dad doesn't cover Mom's news while it takes everyone.
+    await log([dad.id], day(1));
+    expect(suggested()).toEqual(['Parents']);
+    await groups.update(group.id, parents());
+    expect(suggested()).toEqual([]);
+    await groups.update(group.id, parents({ catchUpWith: 'everyone' }));
+    await log([mom.id], day(1));
+    expect(suggested()).toEqual([]);
   });
 
   it('lose people who are deleted or made context only, and go when empty', async () => {

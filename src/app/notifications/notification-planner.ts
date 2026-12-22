@@ -7,8 +7,8 @@ import { nextBirthday, suggestPeople, type ReminderContext } from '../today/toda
 const PLAN_DAYS = 28;
 /** iOS keeps only 64 waiting notifications: up to 28 daily reminders, these, and the last one. */
 const MAX_BIRTHDAYS = 30;
-/** The plugin delivers anything already past at once, so leave time to schedule it. */
-const MIN_LEAD_MS = 60_000;
+/** Time to schedule the first one. Any longer could drop one that's already waiting. */
+const MIN_LEAD_MS = 1000;
 
 export interface PlannedNotification {
   at: Date;

@@ -21,6 +21,7 @@ There is no deployed web version and, for now, no over-the-air updates.
 ## Notifications
 
 - iOS doesn't run the app to work out who's due, so `notification-planner.ts` plans four weeks ahead, assuming nothing changes. `NotificationsService` replaces the plan whenever data or settings change or the app is opened.
+- They're scheduled by local date and time, so they keep their hour in another time zone.
 - The last one planned asks to open the app. iOS keeps at most 64 waiting.
 - `LaunchNotificationTap` (`AppDelegate.swift`) holds the tap that opened the app until Capacitor is ready; otherwise iOS drops it.
 - They're off in the browser. Test them in the simulator or on the phone.

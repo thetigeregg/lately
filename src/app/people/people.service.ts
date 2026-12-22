@@ -102,11 +102,13 @@ export class PeopleService {
 
   /** What's going on with them, then with the people connected to them. */
   newsAround(personId: string): NewsItem[] {
+    const person = this.find(personId);
+    const talkedOn = (person && this.lastCaughtUpWith(person)?.day) ?? '';
     const newsOf = (id: string, about: string): NewsItem[] =>
       this.journal
         .openThreads(id)
         .filter((thread) => thread.kind === 'theirs')
-        .map((thread) => ({ thread, about }));
+        .map((thread) => ({ thread, about, talkedOn }));
     const seen = new Set<string>();
     const connected = this.connectionsOf(personId).flatMap(({ person, role }) => {
       if (!person || seen.has(person.id)) {
@@ -146,20 +148,32 @@ export class PeopleService {
     };
   }
 
-  /** What's going on with the members, then with people connected to them. */
+  /**
+   * What's going on with the members, then with people connected to them. If
+   * it takes everyone, news waits for a catch-up with the member it's from.
+   */
   newsAroundGroup(group: Group): NewsItem[] {
+    const groupDay = this.lastCaughtUpWithGroup(group).last?.day ?? '';
     const members = this.membersOf(group).filter((person) => !person.paused);
     const news = members.map((person) => ({ person, items: this.newsAround(person.id) }));
     const own = news.flatMap(({ person, items }) =>
-      items.filter(({ about }) => !about).map(({ thread }) => ({ thread, about: person.name }))
+      items.filter(({ about }) => !about).map((item) => ({ ...item, about: person.name }))
     );
     const connected = news.flatMap(({ items }) => items.filter(({ about }) => about));
     // Members are often connected to each other, or to the same people.
     const byThread = new Map<string, NewsItem>();
     for (const item of [...own, ...connected]) {
-      if (!byThread.has(item.thread.id)) {
-        byThread.set(item.thread.id, item);
-      }
+      const { about, talkedOn } = byThread.get(item.thread.id) ?? item;
+      byThread.set(item.thread.id, {
+        thread: item.thread,
+        about,
+        talkedOn:
+          group.catchUpWith === 'anyone'
+            ? groupDay
+            : talkedOn > item.talkedOn
+              ? talkedOn
+              : item.talkedOn,
+      });
     }
     return [...byThread.values()];
   }

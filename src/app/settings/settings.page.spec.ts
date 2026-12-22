@@ -84,6 +84,26 @@ describe('SettingsPage', () => {
     expect(createAlert).toHaveBeenCalledTimes(1);
   });
 
+  it('stays off, and says so, when asking for permission fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    requestPermission.mockRejectedValueOnce(new Error('no'));
+    const target = { checked: true };
+    await page.toggle('nudges', changed(target));
+    expect(target.checked).toBe(false);
+    expect(createAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends up as last switched, however quickly', async () => {
+    const target = { checked: true };
+    const on = page.toggle('nudges', changed(target));
+    target.checked = false;
+    await Promise.all([on, page.toggle('nudges', changed(target))]);
+    expect([target.checked, page.nudges().enabled]).toEqual([false, false]);
+    target.checked = true;
+    await page.toggle('nudges', changed(target));
+    expect(page.nudges().enabled).toBe(true);
+  });
+
   it('keeps chosen days in order, and at least one', async () => {
     await page.setWeekdays(changed({ value: [6, 1] }));
     expect(page.nudges().weekdays).toEqual([1, 6]);
@@ -110,5 +130,8 @@ describe('SettingsPage', () => {
     await page.setTime('birthdays', changed(target));
     expect(target.value).toBe('09:00');
     expect(page.birthdays().time).toBe('09:00');
+    const select = { value: 5 };
+    await page.setMaxPeople(changed(select));
+    expect(select.value).toBe(DEFAULT_SETTINGS.nudges.maxPeople);
   });
 });

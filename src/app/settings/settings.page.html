@@ -27,7 +27,7 @@
       <ion-select
         label="People at a time"
         [value]="nudges().maxPeople"
-        (ionChange)="save({ nudges: { maxPeople: $event.detail.value } })"
+        (ionChange)="setMaxPeople($event)"
       >
         @for (count of peopleCounts; track count) {
           <ion-select-option [value]="count">{{ count }}</ion-select-option>

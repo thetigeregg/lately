@@ -79,7 +79,7 @@ describe('planNotifications', () => {
   it('skips a time that has passed or is about to', () => {
     const first = (time: string): Date =>
       plan([person('Nina')], settings({ enabled: true, weekdays: [1], time }))[0].at;
-    expect(first('12:02')).toEqual(new Date(2027, 2, 1, 12, 2));
+    expect(first('12:01')).toEqual(new Date(2027, 2, 1, 12, 1));
     expect(first('12:00')).toEqual(new Date(2027, 2, 8, 12, 0));
   });
 
