@@ -1,0 +1,223 @@
+name: Release
+
+# Every merge to main bumps the version from its Conventional Commits, tags
+# it, and ships app changes to TestFlight (docs/RELEASES.md). A manual run rebuilds the
+# current main for TestFlight, such as after a signing problem.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs queue rather than overlap. A queued run that GitHub replaces with a
+# newer one is fine: every run releases the latest main.
+concurrency:
+  group: lately-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Bump Version and Tag
+    # Only main is released. Commits pushed with GITHUB_TOKEN start no
+    # workflows, so the release commit doesn't release itself.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      release_sha: ${{ steps.push.outputs.release_sha }}
+      # true only when this run pushed a new release commit and tag.
+      released: ${{ steps.push.outputs.released }}
+      app_changed: ${{ steps.changes.outputs.app_changed }}
+    steps:
+      # The latest main, not the triggering commit: merges that landed while
+      # this run was queued are released together.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          # Only the push below gets the token, not what npm runs.
+          persist-credentials: false
+
+      # macOS minutes are scarce in a private repo, so docs, CI, and tooling
+      # changes are released without a TestFlight build. Compared with the last
+      # upload, not the last release, so a failed upload is made up for.
+      - name: Check for app changes
+        id: changes
+        run: |
+          set -euo pipefail
+          app_changed=true
+          if last=$(git describe --tags --abbrev=0 --match 'testflight/*' 2>/dev/null) &&
+            git diff --quiet "$last" HEAD -- \
+              src public ios capacitor.config.ts angular.json package-lock.json
+          then
+            app_changed=false
+          fi
+          echo "app_changed=$app_changed" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Bump version and changelog (Conventional Commits)
+        id: version
+        run: npm exec -- devx release version
+
+      - name: Commit, tag, and push release
+        id: push
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config core.hooksPath /dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json CHANGELOG.md
+          if git diff --cached --quiet; then
+            echo "Nothing to release since the last tag."
+            { echo "released=false"; echo "release_sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(release): ${RELEASE_TAG} [skip ci]"
+          git tag "${RELEASE_TAG}"
+          # Branch and tag land together or not at all. If main moved since
+          # checkout, the queued next run releases it, these commits included.
+          if ! git push --atomic "$remote" HEAD:main "refs/tags/${RELEASE_TAG}"; then
+            git fetch --quiet "$remote" main
+            if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+              echo "::error::Couldn't push the release, though main hasn't moved."
+              exit 1
+            fi
+            echo "::warning::main moved during the release; superseded by the next run."
+            { echo "released=false"; echo "release_sha="; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "released=true"; echo "release_sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
+  testflight:
+    name: Build and Upload App PROD
+    needs: release
+    # Off until the one-time setup is done (docs/RELEASES.md).
+    if: >-
+      vars.TESTFLIGHT_ENABLED == 'true' && needs.release.outputs.release_sha != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (needs.release.outputs.released == 'true' && needs.release.outputs.app_changed == 'true'))
+    # Xcode 27 is only on GitHub's xcode-27 image so far.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    outputs:
+      build_number: ${{ steps.upload.outputs.build_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Check the signing and upload secrets
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: |
+          for required in \
+            APP_STORE_CONNECT_API_KEY_ID \
+            APP_STORE_CONNECT_API_ISSUER_ID \
+            APP_STORE_CONNECT_API_KEY \
+            MATCH_PASSWORD \
+            MATCH_GIT_BASIC_AUTHORIZATION
+          do
+            if [ -z "${!required}" ]; then
+              echo "::error::$required is missing (docs/RELEASES.md)." >&2
+              exit 1
+            fi
+          done
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Before any step that has secrets, since npm packages run code here.
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build the web app into the Xcode project
+        run: npm run sync:ios
+
+      # Pinned so a runner image update can't change the toolchain. Uploads
+      # need the iOS 26 SDK today and the iOS 27 SDK from April 2027.
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ".ruby-version"
+          bundler-cache: true
+          working-directory: ios
+
+      # Fail fast, with a clear error, if the app record or profile is missing.
+      - name: Check the App Store Connect app
+        working-directory: ios
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: bundle exec fastlane validate_asc_app
+
+      - name: Build and upload
+        id: upload
+        working-directory: ios
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: bundle exec fastlane deploy_testflight
+
+      - name: Write upload summary
+        env:
+          BUILD_NUMBER: ${{ steps.upload.outputs.build_number }}
+        run: |
+          {
+            echo "## Uploaded to TestFlight"
+            echo
+            echo "- Version: $(node -p "require('./package.json').version")"
+            echo "- Build number: ${BUILD_NUMBER:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  record:
+    name: Record the Upload
+    needs: [release, testflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the uploaded commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ needs.testflight.outputs.build_number }}
+          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
+        run: >-
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs"
+          -f "ref=refs/tags/testflight/${BUILD_NUMBER:?}" -f "sha=${RELEASE_SHA}"
