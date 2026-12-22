@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DOCUMENT,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   ActionSheetController,
@@ -87,7 +79,7 @@ export class TodayPage {
       : 'Everything is only on this phone';
   });
   readonly maxPeople = computed(() => this.settings.settings().nudges.maxPeople);
-  readonly day = signal(today());
+  readonly day = computed(() => today());
   readonly showAll = signal(false);
   readonly hasPeople = computed(() => this.people.keepInTouch().length > 0);
 
@@ -136,19 +128,6 @@ export class TodayPage {
 
   constructor() {
     addIcons({ create });
-    // The app can stay open overnight, so check the date whenever it's shown.
-    const document = inject(DOCUMENT);
-    const refresh = (): void => {
-      this.day.set(today());
-    };
-    document.addEventListener('visibilitychange', refresh);
-    inject(DestroyRef).onDestroy(() => {
-      document.removeEventListener('visibilitychange', refresh);
-    });
-  }
-
-  ionViewWillEnter(): void {
-    this.day.set(today());
   }
 
   linkTo({ kind, target }: Suggestion): string[] {

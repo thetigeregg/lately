@@ -50,6 +50,9 @@ describe('relationFromWord', () => {
     ['Friend', 'friend', '', ''],
     ['mother', 'custom', 'mother', 'child'],
     ['boss', 'custom', 'boss', 'employee'],
+    ['Mum', 'custom', 'Mum', 'child'],
+    ['employee', 'custom', 'employee', 'boss'],
+    ['mother-in-law', 'custom', 'mother-in-law', 'child-in-law'],
     ['college roommate', 'custom', 'college roommate', 'college roommate'],
   ])('%s', (word, type, label, reverseLabel) => {
     expect(relationFromWord(word)).toEqual({ type, label, reverseLabel });

@@ -6,7 +6,7 @@ import {
   inject,
   input,
   signal,
-  type OnInit,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -42,7 +42,7 @@ import { LogDraftService, type LogDraft } from '../log-draft.service';
 
 const DRAFT_DELAY_MS = 400;
 
-/** Logs a call, text, or visit, or edits the one in the route's `interactionId`. */
+/** Logs a call, message, or visit, or edits the one in the route's `interactionId`. */
 @Component({
   selector: 'app-log',
   templateUrl: 'log.page.html',
@@ -70,7 +70,7 @@ const DRAFT_DELAY_MS = 400;
     IonToolbar,
   ],
 })
-export class LogPage implements OnInit {
+export class LogPage {
   private readonly peopleService = inject(PeopleService);
   private readonly groups = inject(GroupsService);
   private readonly journal = inject(JournalService);
@@ -84,7 +84,6 @@ export class LogPage implements OnInit {
   /** Starts with everyone in it, from `?group=`. */
   readonly group = input<string>();
 
-  readonly today = today();
   /** People to keep in touch with first, since they're who you usually log. */
   readonly people = computed(() => [
     ...this.peopleService.keepInTouch(),
@@ -93,13 +92,17 @@ export class LogPage implements OnInit {
 
   readonly method = signal<ContactMethod>('call');
   readonly personIds = signal<string[]>([]);
-  readonly day = signal(this.today);
+  readonly day = signal(today());
   readonly catchUp = signal(true);
   readonly note = signal('');
   readonly threads = signal<ThreadDetails[]>([]);
   readonly draftRestored = signal(false);
   readonly saving = signal(false);
   private readonly ready = signal(false);
+  private draftId = crypto.randomUUID() as string;
+  /** Who the page was last set up for, and on which day. */
+  private openedFor: string | null = null;
+  private openedOn = today();
 
   readonly canSave = computed(
     () =>
@@ -110,7 +113,7 @@ export class LogPage implements OnInit {
       this.threads().every((thread) => thread.title.trim() && thread.personId)
   );
 
-  private readonly state = computed<LogDraft>(() => ({
+  private readonly state = computed<Omit<LogDraft, 'id'>>(() => ({
     details: {
       personIds: this.personIds(),
       method: this.method(),
@@ -122,13 +125,23 @@ export class LogPage implements OnInit {
   }));
 
   constructor() {
+    // Ionic keeps this page for a link that differs only in who it's for.
+    effect(() => {
+      const target = `${this.person() ?? ''}/${this.group() ?? ''}`;
+      untracked(() => {
+        if (target !== this.openedFor) {
+          this.openedFor = target;
+          void this.open(target);
+        }
+      });
+    });
     effect((onCleanup) => {
-      const draft = this.state();
-      if (!this.ready() || this.saving() || this.interactionId() || !hasContent(draft)) {
+      this.state();
+      if (!this.ready() || this.saving()) {
         return;
       }
       const timer = setTimeout(() => {
-        this.keepDraft(draft);
+        this.keepDraft();
       }, DRAFT_DELAY_MS);
       onCleanup(() => {
         clearTimeout(timer);
@@ -136,35 +149,45 @@ export class LogPage implements OnInit {
     });
   }
 
-  ngOnInit(): void {
-    void this.open();
+  get today(): string {
+    return today();
   }
 
-  private async open(): Promise<void> {
+  private async open(target: string): Promise<void> {
+    this.keepDraft();
+    this.ready.set(false);
     const id = this.interactionId();
     const existing = id ? this.journal.findInteraction(id) : undefined;
     if (existing) {
       this.show(existing, []);
     } else {
       this.startOver();
-      const draft = await this.drafts.load().catch(() => null);
-      if (draft && hasContent(draft)) {
+      const draft = await this.drafts.find(this.startWith()).catch(() => null);
+      if (target !== this.openedFor) {
+        return;
+      }
+      if (draft) {
         this.restore(draft);
       }
     }
     this.ready.set(true);
   }
 
-  /** Leaving before the delay is up must not lose the last words. */
-  ionViewWillLeave(): void {
-    const draft = this.state();
-    if (this.ready() && !this.saving() && !this.interactionId() && hasContent(draft)) {
-      this.keepDraft(draft);
+  /** Still open from an earlier day, with nothing written yet: it's about today. */
+  ionViewWillEnter(): void {
+    if (this.day() === this.openedOn && !this.interactionId() && !hasContent(this.state())) {
+      this.day.set(today());
+      this.openedOn = today();
     }
   }
 
+  /** Leaving before the delay is up must not lose the last words. */
+  ionViewWillLeave(): void {
+    this.keepDraft();
+  }
+
   async discardDraft(): Promise<void> {
-    if (await this.dialogs.attempt(() => this.drafts.clear())) {
+    if (await this.dialogs.attempt(() => this.drafts.discard(this.draftId))) {
       this.startOver();
     }
   }
@@ -217,7 +240,7 @@ export class LogPage implements OnInit {
     }
     if (!id) {
       // The entry is safe by now; a leftover draft is only a nuisance.
-      await this.drafts.clear().catch((error: unknown) => {
+      await this.drafts.discard(this.draftId).catch((error: unknown) => {
         console.error(error);
       });
     }
@@ -247,17 +270,25 @@ export class LogPage implements OnInit {
       return;
     }
     const from = this.person();
-    await this.nav.navigateBack(['/tabs/people', from && ids.includes(from) ? from : ids[0]]);
+    const personId = from && ids.includes(from) ? from : ids.at(0);
+    await this.nav.navigateBack(personId ? ['/tabs/people', personId] : '/tabs/people');
+  }
+
+  /** Who the link that opened this page is for, or nobody in particular. */
+  private startWith(): string[] {
+    const person = this.person();
+    const group = this.groups.find(this.group() ?? '');
+    return group?.memberIds ?? (person && this.peopleService.find(person) ? [person] : []);
   }
 
   private startOver(): void {
-    const person = this.person();
-    const group = this.groups.find(this.group() ?? '');
+    this.draftId = crypto.randomUUID();
+    this.openedOn = today();
     this.show(
       {
-        personIds: group?.memberIds ?? (person && this.peopleService.find(person) ? [person] : []),
+        personIds: this.startWith(),
         method: 'call',
-        day: this.today,
+        day: this.openedOn,
         catchUp: true,
         note: '',
       },
@@ -266,7 +297,8 @@ export class LogPage implements OnInit {
     this.draftRestored.set(false);
   }
 
-  private restore({ details, threads }: LogDraft): void {
+  private restore({ id, details, threads }: LogDraft): void {
+    this.draftId = id;
     const exists = (id: string): boolean => this.peopleService.find(id) !== undefined;
     this.show(
       { ...details, personIds: details.personIds.filter(exists) },
@@ -284,14 +316,22 @@ export class LogPage implements OnInit {
     this.threads.set(threads);
   }
 
-  private keepDraft(draft: LogDraft): void {
-    this.drafts.save(draft).catch((error: unknown) => {
+  /** Saves what's written so far, or forgets the draft once it's all erased. */
+  private keepDraft(): void {
+    if (!this.ready() || this.saving() || this.interactionId()) {
+      return;
+    }
+    const state = this.state();
+    const keeping = hasContent(state)
+      ? this.drafts.save({ ...state, id: this.draftId })
+      : this.drafts.discard(this.draftId);
+    keeping.catch((error: unknown) => {
       console.error('Draft not saved', error);
     });
   }
 }
 
 /** Whether there's anything worth keeping beyond the defaults. */
-function hasContent({ details, threads }: LogDraft): boolean {
+function hasContent({ details, threads }: Omit<LogDraft, 'id'>): boolean {
   return details.note.trim() !== '' || threads.some((thread) => thread.title.trim() !== '');
 }

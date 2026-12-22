@@ -102,6 +102,7 @@ describe('BackupService', () => {
     await settings.update({ nudges: { maxPeople: 1 } });
     await people.add(newPersonDetails('Someone else', 'keepInTouch'));
     await TestBed.inject(LogDraftService).save({
+      id: 'draft',
       details: { personIds: ['gone'], method: 'call', day: today(), catchUp: true, note: '' },
       threads: [],
     });
@@ -124,7 +125,7 @@ describe('BackupService', () => {
     expect(journal.history(ninaId)).toMatchObject([{ note: 'New job' }]);
     expect(journal.openThreads(ninaId)).toMatchObject([{ title: 'Interview' }]);
     expect(settings.settings().nudges.maxPeople).toBe(4);
-    expect(await TestBed.inject(LogDraftService).load()).toBeNull();
+    expect(await TestBed.inject(LogDraftService).find([])).toBeNull();
     expect(backups.lastBackup()).toBe(madeAt);
     expect(backups.isDue(inDays(400))).toBe(false);
     expect(restart).not.toHaveBeenCalled();

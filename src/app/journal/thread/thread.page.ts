@@ -63,7 +63,6 @@ export class ThreadPage implements OnInit {
   readonly id = input<string>();
 
   readonly formatDay = formatDay;
-  readonly today = today();
   readonly thread = computed(() => this.journal.findThread(this.threadId() ?? ''));
   readonly personId = computed(() => this.thread()?.personId ?? this.id() ?? '');
   readonly personName = computed(() => this.people.find(this.personId())?.name ?? 'someone');
@@ -74,6 +73,10 @@ export class ThreadPage implements OnInit {
   readonly newUpdate = signal('');
   readonly saving = signal(false);
   readonly canSave = computed(() => this.title().trim().length > 0 && !this.saving());
+
+  get today(): string {
+    return today();
+  }
 
   ngOnInit(): void {
     const thread = this.thread();

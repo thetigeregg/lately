@@ -59,7 +59,13 @@
       />
     </ion-item>
     <ion-item>
-      <ion-input label="Birthday" labelPlacement="stacked" type="date" [(ngModel)]="birthday" />
+      <ion-input
+        label="Birthday"
+        labelPlacement="stacked"
+        type="date"
+        [ngModel]="birthday()"
+        (ngModelChange)="changeBirthday($event)"
+      />
     </ion-item>
     @if (birthday()) {
       <ion-item>

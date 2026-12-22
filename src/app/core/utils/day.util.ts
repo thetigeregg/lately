@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 /**
  * Days are plain `YYYY-MM-DD` text in the phone's time zone: "Sam called on
  * March 3" stays March 3 wherever it's read.
@@ -22,8 +24,22 @@ export function toDay(date: Date): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Changes when the day does, so that whatever showed the old one updates. */
+const shownDay = signal(toDay(new Date()));
+
+/** Pages and computed values that call this update when a new day starts. */
 export function today(): string {
+  shownDay();
   return toDay(new Date());
+}
+
+/** The app can stay open overnight: notices a new day on return or while open (main.ts). */
+export function watchForNewDay(document: Document): void {
+  const check = (): void => {
+    shownDay.set(toDay(new Date()));
+  };
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 60_000);
 }
 
 /** "March 3, 1990", or "March 3" for `--MM-DD` (no year). */
@@ -62,7 +78,7 @@ function describeSpan(days: number): string {
     return `${String(Math.floor(days / 7))} weeks`;
   }
   if (days < 730) {
-    return `${String(Math.floor(days / 30.44))} months`;
+    return `${String(Math.round(days / 30.44))} months`;
   }
-  return `${String(Math.floor(days / 365.25))} years`;
+  return `${String(Math.round(days / 365.25))} years`;
 }

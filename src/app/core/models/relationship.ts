@@ -72,29 +72,34 @@ export function isSameRelationship(a: Relationship, b: Relationship): boolean {
 }
 
 /** What the other side is, for common words that don't read the same both ways. */
-const REVERSE_WORDS: Record<string, string> = {
-  mother: 'child',
-  mom: 'child',
-  father: 'child',
-  dad: 'child',
-  son: 'parent',
-  daughter: 'parent',
-  husband: 'spouse',
-  wife: 'spouse',
-  brother: 'sibling',
-  sister: 'sibling',
-  aunt: 'niece or nephew',
-  uncle: 'niece or nephew',
-  niece: 'aunt or uncle',
-  nephew: 'aunt or uncle',
-  grandmother: 'grandchild',
-  grandfather: 'grandchild',
-  grandson: 'grandparent',
-  granddaughter: 'grandparent',
-  boss: 'employee',
-  boyfriend: 'partner',
-  girlfriend: 'partner',
-};
+const REVERSE_WORDS = new Map(
+  Object.entries({
+    child:
+      'mother father mom mum mam dad mama papa mommy mummy daddy stepmother stepmom stepmum stepfather stepdad',
+    parent: 'son daughter kid baby stepson stepdaughter stepchild',
+    spouse: 'husband wife',
+    partner: 'boyfriend girlfriend',
+    sibling: 'brother sister twin',
+    'niece or nephew': 'aunt auntie uncle',
+    'aunt or uncle': 'niece nephew',
+    grandchild:
+      'grandmother grandma granny gran nana nan grandfather grandpa granddad grandad grandparent',
+    grandparent: 'grandson granddaughter grandchild',
+    'child-in-law': 'mother-in-law father-in-law parent-in-law',
+    'parent-in-law': 'son-in-law daughter-in-law child-in-law',
+    'sibling-in-law': 'brother-in-law sister-in-law',
+    godchild: 'godmother godfather godparent',
+    godparent: 'godson goddaughter godchild',
+    employee: 'boss manager supervisor employer',
+    boss: 'employee',
+    student: 'teacher professor tutor',
+    teacher: 'student pupil',
+    mentee: 'mentor',
+    mentor: 'mentee',
+    tenant: 'landlord landlady',
+    landlord: 'tenant',
+  }).flatMap(([reverse, words]) => words.split(' ').map((word) => [word, reverse] as const))
+);
 
 /** Turns a typed word such as "friend", "mother", or "roommate" into a relationship. */
 export function relationFromWord(
@@ -105,5 +110,5 @@ export function relationFromWord(
   const type = RELATIONSHIP_TYPES.find((known) => known === key && known !== 'custom');
   return type
     ? { type, label: '', reverseLabel: '' }
-    : { type: 'custom', label, reverseLabel: REVERSE_WORDS[key] ?? label };
+    : { type: 'custom', label, reverseLabel: REVERSE_WORDS.get(key) ?? label };
 }

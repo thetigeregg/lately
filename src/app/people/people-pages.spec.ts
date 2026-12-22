@@ -182,6 +182,36 @@ describe('people pages', () => {
     expect(open(PersonPage, nina.id).lastCaughtUp()).toBe('Last caught up today (message)');
   });
 
+  it('form never saves a birth year nobody entered', async () => {
+    const page = open(PersonFormPage, sam.id);
+    page.yearUnknown.set(false);
+    await page.save();
+    expect(people.find(sam.id)?.birthday).toBe('--03-03');
+    const edited = open(PersonFormPage, sam.id);
+    edited.yearUnknown.set(false);
+    edited.changeBirthday('1988-03-03');
+    await edited.save();
+    expect(people.find(sam.id)?.birthday).toBe('1988-03-03');
+  });
+
+  it('form can save when a half-entered rhythm is hidden', () => {
+    const page = open(PersonFormPage, sam.id);
+    page.rhythmDays.set(null);
+    expect(page.canSave()).toBe(false);
+    page.keepInTouch.set(false);
+    expect(page.canSave()).toBe(true);
+  });
+
+  it('form still asks when you last caught up while the rough answer is used', async () => {
+    await TestBed.inject(JournalService).saveInteraction(
+      { personIds: [sam.id], method: 'call', day: '2020-01-01', catchUp: true, note: '' },
+      []
+    );
+    expect(open(PersonFormPage, sam.id).hasLogged()).toBe(true);
+    await people.update(sam.id, { ...sam, estimatedCatchUp: '2021-01-01' });
+    expect(open(PersonFormPage, sam.id).hasLogged()).toBe(false);
+  });
+
   it('form keeps an earlier rough answer when edited later', async () => {
     await people.update(sam.id, { ...sam, estimatedCatchUp: '2020-01-01' });
     const page = open(PersonFormPage, sam.id);

@@ -71,7 +71,11 @@
       <ion-list>
         <ion-list-header><ion-label>History</ion-label></ion-list-header>
         @for (entry of history(); track entry.id) {
-          <ion-item [routerLink]="['/tabs/people/log', entry.id]" [detail]="true">
+          <ion-item
+            [routerLink]="['/tabs/people/log', entry.id]"
+            [queryParams]="{ person: id() }"
+            [detail]="true"
+          >
             <ion-label class="ion-text-wrap">
               <h3>{{ describe(entry) }}</h3>
               <p>{{ formatDay(entry.day) }}</p>

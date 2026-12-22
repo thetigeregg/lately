@@ -30,7 +30,6 @@ import {
 import { newPersonDetails, type ContactMethod, type PersonDetails } from '../../core/models/person';
 import { relativeDay, toDay } from '../../core/utils/day.util';
 import { GroupsService } from '../../groups/groups.service';
-import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
 import { RhythmFieldComponent } from '../rhythm-field/rhythm-field.component';
@@ -68,7 +67,6 @@ const DEFAULT_RHYTHM = newPersonDetails('', 'keepInTouch').rhythmDays;
 export class PersonFormPage implements OnInit {
   private readonly people = inject(PeopleService);
   private readonly groups = inject(GroupsService);
-  private readonly journal = inject(JournalService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
 
@@ -101,8 +99,11 @@ export class PersonFormPage implements OnInit {
       ? `You'll see ${group} on Today when it's time to catch up.`
       : "You'll see them on Today when it's time to catch up.";
   });
-  /** Asked only until there's a logged catch-up to go by. */
-  readonly hasLogged = computed(() => this.journal.lastCatchUp(this.id() ?? '') !== undefined);
+  /** Asked only while there's no logged catch-up to go by. */
+  readonly hasLogged = computed(() => {
+    const person = this.people.find(this.id() ?? '');
+    return person ? this.people.lastCaughtUpWith(person)?.estimated === false : false;
+  });
   readonly estimatedCatchUp = signal<string | null>(null);
   /** Rough answers, plus the one given earlier when editing. */
   readonly estimates = computed(() => {
@@ -122,11 +123,17 @@ export class PersonFormPage implements OnInit {
   readonly facts = signal('');
   readonly birthday = signal('');
   readonly yearUnknown = signal(false);
+  /** Set while the date still has the year this page made up. */
+  private readonly yearMadeUp = signal(false);
   readonly location = signal('');
   readonly preferredContact = signal<ContactMethod | null>(null);
   readonly saving = signal(false);
   readonly canSave = computed(
-    () => this.name().trim().length > 0 && this.rhythmDays() !== null && !this.saving()
+    () =>
+      this.name().trim().length > 0 &&
+      // Hidden, it can't be corrected; saving uses the default.
+      (this.rhythmDays() !== null || !this.keepInTouch() || !this.usesOwnRhythm()) &&
+      !this.saving()
   );
 
   ngOnInit(): void {
@@ -143,9 +150,15 @@ export class PersonFormPage implements OnInit {
     this.paused.set(person.paused);
     this.facts.set(person.facts);
     this.yearUnknown.set(person.birthday?.startsWith('--') ?? false);
+    this.yearMadeUp.set(this.yearUnknown());
     this.birthday.set((person.birthday ?? '').replace(/^--/, `${PLACEHOLDER_YEAR}-`));
     this.location.set(person.location);
     this.preferredContact.set(person.preferredContact);
+  }
+
+  changeBirthday(birthday: string): void {
+    this.birthday.set(birthday);
+    this.yearMadeUp.set(false);
   }
 
   async save(): Promise<void> {
@@ -185,6 +198,7 @@ export class PersonFormPage implements OnInit {
 
   private details(): PersonDetails {
     const birthday = this.birthday();
+    const yearUnknown = this.yearUnknown() || this.yearMadeUp();
     return {
       name: this.name(),
       kind: this.keepInTouch() ? 'keepInTouch' : 'context',
@@ -193,7 +207,7 @@ export class PersonFormPage implements OnInit {
       paused: this.paused(),
       remindSeparately: this.remindSeparately(),
       facts: this.facts().trim(),
-      birthday: birthday ? (this.yearUnknown() ? `--${birthday.slice(5)}` : birthday) : null,
+      birthday: birthday ? (yearUnknown ? `--${birthday.slice(5)}` : birthday) : null,
       location: this.location().trim(),
       preferredContact: this.preferredContact(),
     };

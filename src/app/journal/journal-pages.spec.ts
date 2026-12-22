@@ -111,6 +111,76 @@ describe('journal pages', () => {
     expect((await open(LogPage, {})).note()).toBe('');
   });
 
+  it("never opens a note about someone else, and keeps each person's own", async () => {
+    const mum = await people.add(newPersonDetails('Mum', 'keepInTouch'));
+    const aboutSam = await open(LogPage, { person: sam.id });
+    aboutSam.note.set('About Sam');
+    aboutSam.ionViewWillLeave();
+    const aboutMum = await open(LogPage, { person: mum.id });
+    expect([aboutMum.note(), aboutMum.personIds()]).toEqual(['', [mum.id]]);
+    aboutMum.note.set('About Mum');
+    await aboutMum.save();
+    expect((await open(LogPage, { person: sam.id })).note()).toBe('About Sam');
+  });
+
+  it('starts again when the page is reused for someone else', async () => {
+    const mum = await people.add(newPersonDetails('Mum', 'keepInTouch'));
+    const fixture = TestBed.createComponent(LogPage);
+    const page = fixture.componentInstance;
+    const show = async (person: string): Promise<void> => {
+      fixture.componentRef.setInput('person', person);
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    await show(sam.id);
+    page.note.set('About Sam');
+    page.ionViewWillLeave();
+    await show(mum.id);
+    expect([page.note(), page.personIds(), page.canSave()]).toEqual(['', [mum.id], true]);
+    await show(sam.id);
+    expect([page.note(), page.personIds()]).toEqual(['About Sam', [sam.id]]);
+  });
+
+  it('forgets a note that was erased', async () => {
+    const page = await open(LogPage, { person: sam.id });
+    page.note.set('Never mind');
+    page.ionViewWillLeave();
+    page.note.set('');
+    page.ionViewWillLeave();
+    expect((await open(LogPage, {})).draftRestored()).toBe(false);
+  });
+
+  it('brings back the single draft an earlier version kept', async () => {
+    const details = { personIds: [sam.id], method: 'visit', day: today(), catchUp: true };
+    const value = JSON.stringify({ details: { ...details, note: 'Old one' }, threads: [] });
+    meta.set('logDraft', { key: 'logDraft', value });
+    expect((await open(LogPage, {})).note()).toBe('Old one');
+  });
+
+  it('is about today when still empty from an earlier day', async () => {
+    vi.useFakeTimers({ now: new Date(2027, 5, 15, 22), toFake: ['Date'] });
+    const page = await open(LogPage, { person: sam.id });
+    vi.setSystemTime(new Date(2027, 5, 16, 8));
+    page.ionViewWillEnter();
+    expect([page.day(), page.today]).toEqual(['2027-06-16', '2027-06-16']);
+    page.note.set('Now there is something');
+    vi.setSystemTime(new Date(2027, 5, 17, 8));
+    page.ionViewWillEnter();
+    expect(page.day()).toBe('2027-06-16');
+    vi.useRealTimers();
+  });
+
+  it('leaves for the list when nobody is selected after a delete', async () => {
+    await journal.saveInteraction(
+      { personIds: [sam.id], method: 'call', day: '2026-01-01', catchUp: true, note: '' },
+      []
+    );
+    const page = await open(LogPage, { interactionId: journal.history(sam.id)[0].id });
+    page.personIds.set([]);
+    await page.remove();
+    expect(nav.navigateBack).toHaveBeenCalledWith('/tabs/people');
+  });
+
   it('stays open with the note intact when saving fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     storage.putInteraction.mockRejectedValueOnce(new Error('disk full'));
