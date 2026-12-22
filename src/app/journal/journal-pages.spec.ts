@@ -122,7 +122,25 @@ describe('journal pages', () => {
     expect([aboutMum.note(), aboutMum.personIds()]).toEqual(['', [mum.id]]);
     aboutMum.note.set('About Mum');
     await aboutMum.save();
-    expect((await open(LogPage, { person: sam.id })).note()).toBe('About Sam');
+    const again = await open(LogPage, { person: sam.id });
+    expect(again.note()).toBe('About Sam');
+
+    // Started from Sam's page, but it turned out to be about Theo.
+    again.personIds.set([theo.id]);
+    again.ionViewWillLeave();
+    expect((await open(LogPage, { person: sam.id })).note()).toBe('');
+    expect((await open(LogPage, { person: theo.id })).note()).toBe('About Sam');
+
+    const aboutBoth = await open(LogPage, { person: theo.id });
+    aboutBoth.personIds.set([theo.id, mum.id]);
+    aboutBoth.ionViewWillLeave();
+    for (const [person, note] of [
+      [sam.id, ''],
+      [theo.id, 'About Sam'],
+      [mum.id, 'About Sam'],
+    ]) {
+      expect((await open(LogPage, { person })).note()).toBe(note);
+    }
   });
 
   it('starts again when the page is reused for someone else', async () => {

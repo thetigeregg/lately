@@ -124,7 +124,7 @@ export class PersonFormPage implements OnInit {
   readonly birthday = signal('');
   readonly yearUnknown = signal(false);
   /** The saved birthday, if it has no year and hasn't been changed here. */
-  private readonly savedWithoutYear = signal<string | null>(null);
+  readonly savedWithoutYear = signal<string | null>(null);
   readonly location = signal('');
   readonly preferredContact = signal<ContactMethod | null>(null);
   readonly saving = signal(false);
@@ -151,7 +151,7 @@ export class PersonFormPage implements OnInit {
     this.facts.set(person.facts);
     this.yearUnknown.set(person.birthday?.startsWith('--') ?? false);
     this.savedWithoutYear.set(this.yearUnknown() ? person.birthday : null);
-    this.birthday.set((person.birthday ?? '').replace(/^--/, `${PLACEHOLDER_YEAR}-`));
+    this.birthday.set(withPlaceholderYear(person.birthday ?? ''));
     this.location.set(person.location);
     this.preferredContact.set(person.preferredContact);
   }
@@ -164,8 +164,9 @@ export class PersonFormPage implements OnInit {
   /** The year shown was made up, so the date has to be chosen to have one. */
   changeYearUnknown(yearUnknown: boolean): void {
     this.yearUnknown.set(yearUnknown);
-    if (!yearUnknown && this.savedWithoutYear()) {
-      this.birthday.set('');
+    const saved = this.savedWithoutYear();
+    if (saved) {
+      this.birthday.set(yearUnknown ? withPlaceholderYear(saved) : '');
     }
   }
 
@@ -223,6 +224,11 @@ export class PersonFormPage implements OnInit {
       preferredContact: this.preferredContact(),
     };
   }
+}
+
+/** The date field needs a year. */
+function withPlaceholderYear(birthday: string): string {
+  return birthday.replace(/^--/, `${PLACEHOLDER_YEAR}-`);
 }
 
 function daysAgo(days: number): string {

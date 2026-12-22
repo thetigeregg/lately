@@ -67,7 +67,7 @@
         (ngModelChange)="changeBirthday($event)"
       />
     </ion-item>
-    @if (birthday()) {
+    @if (birthday() || savedWithoutYear()) {
       <ion-item>
         <ion-toggle [ngModel]="yearUnknown()" (ngModelChange)="changeYearUnknown($event)">
           I don't know the year

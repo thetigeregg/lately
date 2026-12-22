@@ -27,7 +27,7 @@ export class LogDraftService {
 
   /**
    * The newest draft or, given who the entry is for, the newest started for
-   * them, so logging one person never opens a note about another.
+   * and still about them, so logging one person never opens a note about another.
    */
   async find(startedFor: LogTarget | null): Promise<LogDraft | null> {
     const newestFirst = [...(await this.drafts())].reverse();
@@ -35,13 +35,17 @@ export class LogDraftService {
       return newestFirst.at(0) ?? null;
     }
     const { kind, id } = startedFor;
-    const isAbout = ({ details: { personIds } }: LogDraft): boolean =>
-      kind === 'person' && personIds.length === 1 && personIds[0] === id;
-    return (
-      newestFirst.find(
-        (draft) => (draft.startedFor?.kind === kind && draft.startedFor.id === id) || isAbout(draft)
-      ) ?? null
-    );
+    const matches = ({ startedFor: from, details: { personIds } }: LogDraft): boolean => {
+      const startedHere = from?.kind === kind && from.id === id;
+      if (kind === 'group' || personIds.length === 0) {
+        return startedHere;
+      }
+      // A note about several people opens where it was started, if that still
+      // fits; otherwise from any of them, so it's never out of reach.
+      const elsewhere = from && (from.kind === 'group' || personIds.includes(from.id));
+      return personIds.includes(id) && (startedHere || !elsewhere || personIds.length === 1);
+    };
+    return newestFirst.find(matches) ?? null;
   }
 
   async save(draft: LogDraft): Promise<void> {
