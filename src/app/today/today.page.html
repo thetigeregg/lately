@@ -65,8 +65,8 @@
       @for (item of comingUp(); track item.key) {
         <ion-item [routerLink]="['/tabs/people', item.personId]" [detail]="true">
           <ion-label class="ion-text-wrap">
-            {{ item.title }}
-            <p>{{ item.about }}</p>
+            {{ item.about }}
+            <p>{{ item.title }}</p>
           </ion-label>
           <ion-note slot="end">{{ relativeDay(item.day, day()) }}</ion-note>
         </ion-item>
