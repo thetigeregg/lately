@@ -19,8 +19,8 @@ It is a personal app for one user, on iPhone (currently a 16 Pro), and will neve
 - **Low upkeep.** It should still be useful when I'm being lazy about it.
 - **Encourage, don't guilt.** No streaks, scores, or red overdue badges.
 - **Give a reason, not just a timer.** Nudges use what's going on in someone's life when possible.
-- **Private.** AI processing stays on the device. Data leaves the phone only for backup to my server or a manual export. No iCloud backup.
-- **AI is optional.** It suggests and I confirm. Everything works without it.
+- **Private.** Data leaves the phone only for backup to my server or a manual export. No iCloud backup.
+- **I decide what's worth tracking.** The app doesn't interpret my notes.
 
 ## Core loop
 
@@ -79,17 +79,11 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 ## Capture
 
 - Records who, how (call, text, or visit), when, and an optional note.
-- One free-form note, typed or dictated. Not a form.
+- One free-form note, typed or dictated with the iPhone keyboard. Not a form.
+- While writing or afterward, I can add threads and people from the note in a tap or two, with an optional date.
 - Can be logged with no note at all, and backdated.
 - Calls and visits reset the clock. For texts, I choose between a real catch-up (resets) and a quick hello (doesn't).
 - The original note is always kept.
-
-## AI assistance (on-device only)
-
-- Suggests threads, people, connections, and dates found in a note. Nothing is saved until I accept or correct it.
-- Suggests openers and short recaps.
-- Asks when unsure, such as which Dave I meant.
-- Quality must be tested on realistic notes before the app relies on it.
 
 ## Nudges
 
@@ -117,13 +111,14 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 
 ## Not in the first version
 
+- AI suggestions (tested and dropped; see [decisions](docs/ARCHITECTURE.md#decisions))
 - Visual relationship map
 - Combined recap for visits with several people
 - Calendar integration
 - Home Screen widgets
 - Sharing with a partner or other users
 - Automatic call or text tracking (iOS restricts access to that history)
-- Accounts, onboarding, cloud AI, and App Store release
+- Accounts, onboarding, and App Store release
 
 ## Open questions
 

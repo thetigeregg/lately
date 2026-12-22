@@ -17,12 +17,12 @@ Before suggesting any commit, classify the diff, then scope validation according
 Read `SPEC.md` (what it does) and `docs/ARCHITECTURE.md` (how) before building a feature.
 
 - **Privacy.** This repo is planned to be public. Never commit real people, notes, contacts, exports, server addresses, or keys. Fixtures use made-up people only.
-- **Nothing leaves the phone** except encrypted backups to the owner's server and manual exports. No analytics, cloud AI, or push service.
+- **Nothing leaves the phone** except encrypted backups to the owner's server and manual exports. No analytics, AI services, or push service.
 - **Local data is the only live copy.** There is no sync to recover from, so never fall back to a second database or swallow a failed write.
 - **Storage.** All structured data goes through `StorageEngine` (`src/app/core/data/storage-engine.ts`): SQLite on iOS, Dexie in the browser for development. Both must pass the shared contract suite (`storage-engine.contract.ts`).
 - **Adding an entity:** add a storage scope, a Dexie version, a SQLite migration, and contract tests.
 - **Schema changes are append-only:** add a new Dexie `version(n)` and a new `SQLITE_UPGRADE_STATEMENTS` entry; never edit shipped ones.
-- **AI only suggests.** Save nothing it produces until the user accepts it, and always keep the original note. Every feature must work without it.
+- **No AI features.** Tested and dropped (`docs/ARCHITECTURE.md` → Decisions). Don't add them without asking.
 
 # Code Quality
 

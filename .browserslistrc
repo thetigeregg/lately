@@ -8,7 +8,7 @@
 # You can see what browsers were selected by your queries by running:
 #   npx browserslist
 
-# Ships only in the iOS 26+ web view. Chrome and Safari are for development.
-iOS >= 26
-Safari >= 26
+# Ships only in the iOS web view. Chrome and Safari are for development.
+iOS >= 16.4
+Safari >= 16.4
 last 2 Chrome versions
