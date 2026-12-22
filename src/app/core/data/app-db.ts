@@ -1,5 +1,7 @@
 import { Injectable } from '@angular/core';
 import Dexie, { Table } from 'dexie';
+import type { Person } from '../models/person';
+import type { Relationship } from '../models/relationship';
 import type { UserSettings } from '../models/settings';
 import type { MetaEntry } from './storage-engine';
 
@@ -14,6 +16,8 @@ export type SettingsRow = { id: 1 } & UserSettings;
 export class AppDb extends Dexie {
   settings!: Table<SettingsRow, number>;
   meta!: Table<MetaEntry, string>;
+  people!: Table<Person, string>;
+  relationships!: Table<Relationship, string>;
 
   constructor() {
     super('lately');
@@ -21,6 +25,12 @@ export class AppDb extends Dexie {
     this.version(1).stores({
       settings: 'id',
       meta: 'key',
+    });
+
+    // People and their relationships. Matches SQLite schema version 2.
+    this.version(2).stores({
+      people: 'id',
+      relationships: 'id',
     });
   }
 }

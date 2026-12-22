@@ -1,4 +1,4 @@
-import { inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
+import { Injector, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
   PreloadAllModules,
@@ -13,6 +13,7 @@ import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { STORAGE_ENGINE } from './app/core/data/storage-engine';
 import { StorageEngineFactory } from './app/core/data/storage-engine.factory';
+import { PeopleService } from './app/people/people.service';
 import { showStartupError } from './app/startup-error';
 
 bootstrapApplication(AppComponent, {
@@ -22,7 +23,12 @@ bootstrapApplication(AppComponent, {
     provideIonicAngular({ mode: 'ios' }),
     provideRouter(routes, withPreloading(PreloadAllModules), withComponentInputBinding()),
     // Everything that reads STORAGE_ENGINE waits for this.
-    provideAppInitializer(() => inject(StorageEngineFactory).initialize()),
+    provideAppInitializer(async () => {
+      const injector = inject(Injector);
+      await inject(StorageEngineFactory).initialize();
+      // Looked up only now, because it injects STORAGE_ENGINE.
+      await injector.get(PeopleService).load();
+    }),
     {
       provide: STORAGE_ENGINE,
       useFactory: (factory: StorageEngineFactory) => factory.getEngine(),

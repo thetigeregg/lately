@@ -1,3 +1,5 @@
+import type { Person } from '../models/person';
+import type { Relationship } from '../models/relationship';
 import type { UserSettings } from '../models/settings';
 import type { SqliteConnection } from './sqlite-connection';
 import { nestedScopeViolation, MetaEntry, StorageEngine, StorageScope } from './storage-engine';
@@ -7,6 +9,9 @@ import {
 } from './storage-transaction-context';
 
 const SETTINGS_ROW_ID = 1;
+
+/** Tables with a text `key` and a JSON `payload`. */
+type KeyedTable = 'meta' | 'people' | 'relationships';
 
 interface PayloadRow {
   payload: string;
@@ -75,11 +80,46 @@ export class SqliteStorageEngine implements StorageEngine {
   }
 
   async putMeta(entry: MetaEntry): Promise<void> {
+    await this.put('meta', entry.key, entry);
+  }
+
+  async listPeople(): Promise<Person[]> {
+    return (await this.list('people')) as Person[];
+  }
+
+  async putPerson(person: Person): Promise<void> {
+    await this.put('people', person.id, person);
+  }
+
+  async deletePerson(id: string): Promise<void> {
+    await this.run('DELETE FROM people WHERE key = ?', [id]);
+  }
+
+  async listRelationships(): Promise<Relationship[]> {
+    return (await this.list('relationships')) as Relationship[];
+  }
+
+  async putRelationship(relationship: Relationship): Promise<void> {
+    await this.put('relationships', relationship.id, relationship);
+  }
+
+  async deleteRelationship(id: string): Promise<void> {
+    await this.run('DELETE FROM relationships WHERE key = ?', [id]);
+  }
+
+  private async put(table: KeyedTable, key: string, entity: unknown): Promise<void> {
     await this.run(
-      `INSERT INTO meta (key, payload) VALUES (?, ?)
+      `INSERT INTO ${table} (key, payload) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET payload = excluded.payload`,
-      [entry.key, JSON.stringify(entry)]
+      [key, JSON.stringify(entity)]
     );
+  }
+
+  private async list(table: KeyedTable): Promise<unknown[]> {
+    const rows = await this.serialized(() =>
+      this.connection.query<PayloadRow>(`SELECT payload FROM ${table} ORDER BY key`, [])
+    );
+    return rows.map((row) => JSON.parse(row.payload) as unknown);
   }
 
   private async run(statement: string, values: unknown[]): Promise<void> {

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { STORAGE_ENGINE } from './core/data/storage-engine';
 import { routes } from './app.routes';
 import { TabsPage } from './tabs/tabs.page';
 
@@ -12,6 +13,7 @@ describe('routes', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        { provide: STORAGE_ENGINE, useValue: {} },
         provideRouter(
           routes.map((route) =>
             route.component === TabsPage ? { ...route, component: ShellComponent } : route

@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Table, Transaction } from 'dexie';
+import type { Person } from '../models/person';
+import type { Relationship } from '../models/relationship';
 import type { UserSettings } from '../models/settings';
 import { AppDb, SettingsRow } from './app-db';
 import { nestedScopeViolation, MetaEntry, StorageEngine, StorageScope } from './storage-engine';
@@ -69,6 +71,30 @@ export class DexieStorageEngine implements StorageEngine {
 
   async putMeta(entry: MetaEntry): Promise<void> {
     await this.table<MetaEntry, string>('meta').put(entry);
+  }
+
+  async listPeople(): Promise<Person[]> {
+    return this.table<Person, string>('people').toArray();
+  }
+
+  async putPerson(person: Person): Promise<void> {
+    await this.table<Person, string>('people').put(person);
+  }
+
+  async deletePerson(id: string): Promise<void> {
+    await this.table<Person, string>('people').delete(id);
+  }
+
+  async listRelationships(): Promise<Relationship[]> {
+    return this.table<Relationship, string>('relationships').toArray();
+  }
+
+  async putRelationship(relationship: Relationship): Promise<void> {
+    await this.table<Relationship, string>('relationships').put(relationship);
+  }
+
+  async deleteRelationship(id: string): Promise<void> {
+    await this.table<Relationship, string>('relationships').delete(id);
   }
 
   private table<Row, Key>(scope: StorageScope): Table<Row, Key> {

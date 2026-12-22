@@ -1,0 +1,81 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/people" text="People"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ person()?.name }}</ion-title>
+    @if (person()) {
+      <ion-buttons slot="end">
+        <ion-button [routerLink]="['/tabs/people', id(), 'edit']">Edit</ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (person(); as person) {
+    @if (person.kind === 'context') {
+      <p class="list-note">Context only. You won't be nudged about {{ person.name }}.</p>
+    }
+
+    @if (person.phone) {
+      <div class="contact-actions">
+        <ion-button [href]="'tel:' + dialable()">Call</ion-button>
+        <ion-button fill="outline" [href]="'sms:' + dialable()">Text</ion-button>
+      </div>
+    }
+
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Connections</ion-label>
+        <ion-button [routerLink]="['/tabs/people', id(), 'connect']">Add</ion-button>
+      </ion-list-header>
+      @for (connection of connections(); track connection.relationshipId) {
+        <ion-item>
+          <ion-label>
+            @if (connection.person; as other) {
+              <a class="person-link" [routerLink]="['/tabs/people', other.id]">{{ other.name }}</a>
+            } @else {
+              {{ connection.name }}
+            }
+            <p>{{ connection.role }}</p>
+          </ion-label>
+          <ion-button
+            slot="end"
+            fill="clear"
+            color="medium"
+            [attr.aria-label]="'Remove connection to ' + connection.name"
+            (click)="disconnect(connection)"
+          >
+            Remove
+          </ion-button>
+        </ion-item>
+      } @empty {
+        <ion-item>
+          <ion-label color="medium">No connections yet</ion-label>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (details().length > 0) {
+      <ion-list>
+        <ion-list-header>
+          <ion-label>Details</ion-label>
+        </ion-list-header>
+        @for (detail of details(); track detail.label) {
+          <ion-item>
+            <ion-label class="ion-text-wrap">
+              <p>{{ detail.label }}</p>
+              <div class="multiline">{{ detail.value }}</div>
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+    }
+  } @else {
+    <div class="empty-state">
+      <h2>Not found</h2>
+      <p>This person may have been deleted.</p>
+    </div>
+  }
+</ion-content>

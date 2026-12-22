@@ -1,0 +1,72 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/tabs/people/' + id()" text="Cancel"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Add connection</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="!canSave()" (click)="save()">Save</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list>
+    <ion-item>
+      <ion-select label="Who" placeholder="Choose" [(ngModel)]="otherId">
+        <ion-select-option [value]="newPerson">Someone new</ion-select-option>
+        <ion-select-option [value]="me">Me</ion-select-option>
+        @for (other of others(); track other.id) {
+          <ion-select-option [value]="other.id">{{ other.name }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    @if (otherId() === newPerson) {
+      <ion-item>
+        <ion-input
+          label="Their name"
+          labelPlacement="stacked"
+          autocapitalize="words"
+          [(ngModel)]="newName"
+        />
+      </ion-item>
+    }
+    <ion-item>
+      <ion-select
+        [label]="roleLabel()"
+        labelPlacement="stacked"
+        placeholder="Choose"
+        [(ngModel)]="type"
+      >
+        @for (option of types; track option) {
+          <ion-select-option [value]="option">
+            {{ option === 'custom' ? 'something else' : option }}
+          </ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    @if (type() === 'custom') {
+      <ion-item>
+        <ion-input
+          [label]="roleLabel()"
+          labelPlacement="stacked"
+          placeholder="boss, roommate, neighbor"
+          autocapitalize="off"
+          [(ngModel)]="label"
+        />
+      </ion-item>
+      <ion-item>
+        <ion-input
+          [label]="reverseRoleLabel()"
+          labelPlacement="stacked"
+          placeholder="Leave empty if it's the same"
+          autocapitalize="off"
+          [(ngModel)]="reverseLabel"
+        />
+      </ion-item>
+    }
+  </ion-list>
+  @if (otherId() === newPerson) {
+    <p class="list-note">They're added as context only. You can change that on their page.</p>
+  }
+</ion-content>

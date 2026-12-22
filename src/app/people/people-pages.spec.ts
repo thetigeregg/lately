@@ -1,0 +1,169 @@
+import type { Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { AlertController, NavController } from '@ionic/angular';
+import { vi } from 'vitest';
+import { newPersonDetails, type Person } from '../core/models/person';
+import { ME_ID } from '../core/models/relationship';
+import { ConnectPage } from './connect/connect.page';
+import { PeopleDialogsService } from './people-dialogs.service';
+import { PeoplePage } from './people.page';
+import { PeopleService } from './people.service';
+import { PersonFormPage } from './person-form/person-form.page';
+import { PersonPage } from './person/person.page';
+import { STORAGE_ENGINE } from '../core/data/storage-engine';
+
+const nav = { navigateBack: vi.fn(), navigateRoot: vi.fn() };
+const storage = {
+  listPeople: () => Promise.resolve([]),
+  listRelationships: () => Promise.resolve([]),
+  putPerson: vi.fn(() => Promise.resolve()),
+  putRelationship: vi.fn(() => Promise.resolve()),
+  deletePerson: vi.fn(() => Promise.resolve()),
+  deleteRelationship: vi.fn(() => Promise.resolve()),
+  runInTransaction: (_scope: unknown, action: () => Promise<unknown>) => action(),
+};
+let alertRole = 'destructive';
+const alerts = {
+  create: vi.fn((_options: { header: string; message: string }) =>
+    Promise.resolve({
+      present: () => Promise.resolve(),
+      onDidDismiss: () => Promise.resolve({ role: alertRole }),
+    })
+  ),
+};
+
+function open<T>(page: Type<T>, id?: string): T {
+  const fixture = TestBed.createComponent(page);
+  if (id) {
+    fixture.componentRef.setInput('id', id);
+  }
+  fixture.detectChanges();
+  return fixture.componentInstance;
+}
+
+describe('people pages', () => {
+  let people: PeopleService;
+  let sam: Person;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    alertRole = 'destructive';
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: STORAGE_ENGINE, useValue: storage },
+        { provide: NavController, useValue: nav },
+        { provide: AlertController, useValue: alerts },
+      ],
+    });
+    // Without their templates, which need a real browser.
+    for (const page of [PeoplePage, PersonPage, PersonFormPage, ConnectPage]) {
+      TestBed.overrideComponent(page as Type<unknown>, { set: { template: '', imports: [] } });
+    }
+    await TestBed.compileComponents();
+    people = TestBed.inject(PeopleService);
+    sam = await people.add({
+      ...newPersonDetails('Sam', 'keepInTouch'),
+      birthday: '--03-03',
+      phone: '(555) 010-0000',
+    });
+  });
+
+  it('list shows people to keep in touch with, and everyone when searching', async () => {
+    await people.add(newPersonDetails('Dave', 'context'));
+    const page = open(PeoplePage);
+    expect(page.shown().map((p) => p.name)).toEqual(['Sam']);
+    expect(page.contextCount()).toBe(1);
+    page.query.set('dav');
+    expect(page.shown().map((p) => p.name)).toEqual(['Dave']);
+  });
+
+  it('person page shows filled-in details and a dialable number', () => {
+    const page = open(PersonPage, sam.id);
+    expect(page.dialable()).toBe('5550100000');
+    expect(page.details()).toEqual([
+      { label: 'Birthday', value: 'March 3' },
+      { label: 'Phone', value: '(555) 010-0000' },
+    ]);
+  });
+
+  it('person page removes a connection only when confirmed', async () => {
+    await people.connect({
+      fromId: ME_ID,
+      toId: sam.id,
+      type: 'friend',
+      label: '',
+      reverseLabel: '',
+    });
+    const page = open(PersonPage, sam.id);
+    alertRole = 'cancel';
+    await page.disconnect(page.connections()[0]);
+    expect(page.connections()).toHaveLength(1);
+    alertRole = 'destructive';
+    await page.disconnect(page.connections()[0]);
+    expect(page.connections()).toEqual([]);
+  });
+
+  it('form adds a person and opens their page', async () => {
+    const page = open(PersonFormPage);
+    expect(page.canSave()).toBe(false);
+    page.name.set('Nina');
+    page.keepInTouch.set(false);
+    await page.save();
+    const nina = people.search('Nina')[0];
+    expect(nina).toMatchObject({ kind: 'context', birthday: null });
+    expect(nav.navigateBack).toHaveBeenCalledWith(['/tabs/people', nina.id]);
+  });
+
+  it('form keeps an unknown birth year unknown through an edit', async () => {
+    const page = open(PersonFormPage, sam.id);
+    expect([page.birthday(), page.yearUnknown()]).toEqual(['2000-03-03', true]);
+    page.location.set('Denver');
+    await page.save();
+    expect(people.find(sam.id)).toMatchObject({ birthday: '--03-03', location: 'Denver' });
+  });
+
+  it('form stays open and says so when saving fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.putPerson.mockRejectedValueOnce(new Error('disk full'));
+    const page = open(PersonFormPage, sam.id);
+    await page.save();
+    expect(alerts.create).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
+    expect(nav.navigateBack).not.toHaveBeenCalled();
+    expect(page.canSave()).toBe(true);
+  });
+
+  it('form deletes a person when confirmed', async () => {
+    const page = open(PersonFormPage, sam.id);
+    await page.remove();
+    expect(people.people()).toEqual([]);
+    expect(nav.navigateRoot).toHaveBeenCalled();
+  });
+
+  it('connecting someone new adds them as context, worded from both sides', async () => {
+    const page = open(ConnectPage, sam.id);
+    page.otherId.set(page.newPerson);
+    page.newName.set('Dave');
+    page.type.set('custom');
+    expect(page.canSave()).toBe(false);
+    page.label.set('roommate');
+    expect(page.roleLabel()).toBe("Dave is Sam's");
+    expect(page.reverseRoleLabel()).toBe("Sam is Dave's");
+    await page.save();
+    expect(people.search('Dave')[0].kind).toBe('context');
+    expect(people.connectionsOf(sam.id)).toMatchObject([{ name: 'Dave', role: 'roommate' }]);
+  });
+
+  it('connecting me reads naturally', async () => {
+    const page = open(ConnectPage, sam.id);
+    page.otherId.set(ME_ID);
+    page.type.set('sibling');
+    expect(page.roleLabel()).toBe("I am Sam's");
+    expect(page.reverseRoleLabel()).toBe('Sam is my');
+    await page.save();
+    expect(people.connectionsOf(sam.id)).toMatchObject([{ name: 'Me', role: 'sibling' }]);
+  });
+
+  it('dialogs report whether a change was saved', async () => {
+    expect(await TestBed.inject(PeopleDialogsService).attempt(() => Promise.resolve())).toBe(true);
+  });
+});

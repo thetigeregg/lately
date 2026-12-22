@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { newPersonDetails, type Person } from '../models/person';
+import type { Relationship } from '../models/relationship';
 import { DEFAULT_SETTINGS, type UserSettings } from '../models/settings';
 import { NestedTransactionScopeError } from './storage-engine';
 import type { MetaEntry, StorageEngine } from './storage-engine';
@@ -14,6 +16,15 @@ function contractSettings(maxPeople: number): UserSettings {
 
 function contractMeta(overrides: Partial<MetaEntry> = {}): MetaEntry {
   return { key: 'example', value: '1', ...overrides };
+}
+
+function contractPerson(id: string, name = 'Sam'): Person {
+  const at = '2026-01-01T00:00:00.000Z';
+  return { ...newPersonDetails(name, 'context'), id, createdAt: at, updatedAt: at };
+}
+
+function contractRelationship(id: string): Relationship {
+  return { id, fromId: 'a', toId: 'b', type: 'friend', label: '', reverseLabel: '' };
 }
 
 /**
@@ -56,6 +67,42 @@ export function describeStorageEngineContract(
         await engine.putMeta(contractMeta());
         await engine.putMeta(contractMeta({ value: '2' }));
         expect(await engine.getMeta('example')).toEqual({ key: 'example', value: '2' });
+      });
+    });
+
+    describe('people and relationships', () => {
+      it('stores, replaces, lists, and deletes people', async () => {
+        expect(await engine.listPeople()).toEqual([]);
+        await engine.putPerson(contractPerson('b'));
+        await engine.putPerson(contractPerson('a'));
+        await engine.putPerson(contractPerson('a', 'Nina'));
+        expect(await engine.listPeople()).toEqual([
+          contractPerson('a', 'Nina'),
+          contractPerson('b'),
+        ]);
+        await engine.deletePerson('a');
+        expect(await engine.listPeople()).toEqual([contractPerson('b')]);
+      });
+
+      it('stores, lists, and deletes relationships', async () => {
+        await engine.putRelationship(contractRelationship('r1'));
+        await engine.putRelationship(contractRelationship('r2'));
+        await engine.deleteRelationship('r1');
+        expect(await engine.listRelationships()).toEqual([contractRelationship('r2')]);
+      });
+
+      it('rolls back a person and their relationships together', async () => {
+        await engine.putPerson(contractPerson('a'));
+        await engine.putRelationship(contractRelationship('r1'));
+        await expect(
+          engine.runInTransaction(['people', 'relationships'], async () => {
+            await engine.deletePerson('a');
+            await engine.deleteRelationship('r1');
+            throw new Error('boom');
+          })
+        ).rejects.toThrow('boom');
+        expect(await engine.listPeople()).toHaveLength(1);
+        expect(await engine.listRelationships()).toHaveLength(1);
       });
     });
 

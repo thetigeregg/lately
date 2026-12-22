@@ -85,7 +85,7 @@ CI, CodeQL, secret scanning, and Dependabot are configured here. The release, Te
 
 1. Scaffold the app and tooling. **Done.**
 2. Test Apple's model on made-up notes. **Done.**
-3. People, relationships, threads, and capture.
+3. People and relationships (**done**), then threads and capture.
 4. Nudges and contacts.
 5. Encrypted backup, before entering real data.
 6. GitHub repo, rules, and TestFlight. Can move earlier.

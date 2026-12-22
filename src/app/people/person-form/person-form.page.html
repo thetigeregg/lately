@@ -1,0 +1,78 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="backHref()" text="Cancel"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ id() ? 'Edit person' : 'New person' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="!canSave()" (click)="save()">Save</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list>
+    <ion-item>
+      <ion-input label="Name" labelPlacement="stacked" autocapitalize="words" [(ngModel)]="name" />
+    </ion-item>
+    <ion-item>
+      <ion-toggle [(ngModel)]="keepInTouch">Keep in touch</ion-toggle>
+    </ion-item>
+  </ion-list>
+  <p class="list-note">
+    {{
+      keepInTouch()
+        ? 'You want to stay connected with them.'
+        : "Context only: they matter to someone else's story, and you won't be nudged."
+    }}
+  </p>
+
+  <ion-list>
+    <ion-item>
+      <ion-textarea
+        label="Good to know"
+        labelPlacement="stacked"
+        placeholder="Gift ideas, allergies, touchy subjects"
+        autocapitalize="sentences"
+        [autoGrow]="true"
+        [(ngModel)]="facts"
+      />
+    </ion-item>
+    <ion-item>
+      <ion-input label="Birthday" labelPlacement="stacked" type="date" [(ngModel)]="birthday" />
+    </ion-item>
+    @if (birthday()) {
+      <ion-item>
+        <ion-toggle [(ngModel)]="yearUnknown">I don't know the year</ion-toggle>
+      </ion-item>
+    }
+    <ion-item>
+      <ion-input
+        label="Lives in"
+        labelPlacement="stacked"
+        autocapitalize="words"
+        [(ngModel)]="location"
+      />
+    </ion-item>
+    <ion-item>
+      <ion-select label="Prefers" placeholder="No preference" [(ngModel)]="preferredContact">
+        <ion-select-option [value]="null">No preference</ion-select-option>
+        <ion-select-option value="call">Call</ion-select-option>
+        <ion-select-option value="text">Text</ion-select-option>
+        <ion-select-option value="visit">Visit</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-input label="Phone" labelPlacement="stacked" type="tel" [(ngModel)]="phone" />
+    </ion-item>
+    <ion-item>
+      <ion-input label="Email" labelPlacement="stacked" type="email" [(ngModel)]="email" />
+    </ion-item>
+  </ion-list>
+
+  @if (id()) {
+    <ion-button class="ion-margin" expand="block" fill="clear" color="danger" (click)="remove()">
+      Delete person
+    </ion-button>
+  }
+</ion-content>
