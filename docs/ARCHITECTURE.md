@@ -12,7 +12,6 @@ Baseline: PokePaper (`poke-tcg`), the closest sister app because it's local-firs
 | Platform  | iPhone only, iOS 16 or later, as in the sister apps                   | Scaffolded       |
 | Storage   | SQLite on the phone; IndexedDB (Dexie) in the browser for development | Scaffolded       |
 | Dictation | The iPhone keyboard's own                                             | Nothing to build |
-| Contacts  | Community plugin or our own Swift; test on Capacitor 9 first          | Not started      |
 | Nudges    | Local notifications scheduled on the phone; no Firebase               | Done             |
 | Backup    | Encrypted snapshots to one small container on the NAS                 | Not started      |
 | Releases  | GitHub releases and TestFlight, as in the sister apps                 | Not started      |
@@ -51,6 +50,10 @@ Apple's on-device model was tested at pulling threads and people out of notes, o
 
 The test screen and prompt are in git history (commit `434422d`), in case a later model is worth another look.
 
+### No iPhone Contacts (2026-12-22)
+
+Importing names and birthdays from Contacts was tried and dropped as not needed. People are added by hand.
+
 ## iOS targets
 
 | Scheme   | Bundle ID                          | Name       | Use                            |
@@ -77,6 +80,6 @@ CI, CodeQL, secret scanning, and Dependabot are configured here. The release, Te
 1. Scaffold the app and tooling. **Done.**
 2. Test Apple's model on made-up notes. **Done, and dropped.**
 3. People, relationships, threads, and capture. **Done.**
-4. Nudges (**done**) and contacts.
+4. Nudges. **Done.**
 5. Encrypted backup, before entering real data.
 6. GitHub repo, rules, and TestFlight. Can move earlier.

@@ -46,13 +46,6 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 
 **Person details** (all optional except name): birthday, location/time zone, preferred way to connect, and lasting facts such as gift ideas, allergies, or touchy subjects.
 
-### iPhone Contacts
-
-- A person can be linked to an iPhone contact, either by importing chosen contacts or by matching someone already in the app. Never a bulk import.
-- Linking is optional; context people often won't have a contact.
-- Name and birthday are pulled from the linked contact.
-- Birthday can be overridden in the app. The override wins and doesn't change the contact.
-
 ## Relationships
 
 - People can be connected to me and to each other: spouse, parent, child, sibling, friend, coworker, or a custom label.
