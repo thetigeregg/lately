@@ -17,6 +17,7 @@ import {
 import { CONTACT_METHOD_LABELS, rhythmLabel } from '../../core/models/person';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
+import { describeLastCaughtUp, lastCaughtUp } from '../../journal/last-caught-up';
 import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService, type PersonConnection } from '../people.service';
@@ -46,7 +47,6 @@ export class PersonPage {
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly journal = inject(JournalService);
 
-  readonly methodLabels = CONTACT_METHOD_LABELS;
   readonly formatDay = formatDay;
   readonly relativeDay = relativeDay;
 
@@ -56,7 +56,15 @@ export class PersonPage {
   readonly openThreads = computed(() => this.journal.openThreads(this.id()));
   readonly resolvedThreads = computed(() => this.journal.resolvedThreads(this.id()));
   readonly history = computed(() => this.journal.history(this.id()));
-  readonly lastCatchUp = computed(() => this.journal.lastCatchUp(this.id()));
+  readonly lastCaughtUp = computed(() => {
+    const person = this.person();
+    const logged = this.journal.lastCatchUp(this.id());
+    const last = person ? lastCaughtUp(person, logged) : null;
+    const text = describeLastCaughtUp(last);
+    return logged && last && !last.estimated
+      ? `${text} (${CONTACT_METHOD_LABELS[logged.method].toLowerCase()})`
+      : text;
+  });
   /** What's going on with the people connected to them, such as a new grandchild. */
   readonly connectedThreads = computed(() =>
     this.people.newsAround(this.id()).filter((item) => item.about)

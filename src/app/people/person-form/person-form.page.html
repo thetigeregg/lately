@@ -39,6 +39,15 @@
           />
         </ion-item>
       }
+      @if (!hasLogged()) {
+        <ion-item>
+          <ion-select label="Last caught up" [(ngModel)]="estimatedCatchUp">
+            @for (option of estimates(); track option.day) {
+              <ion-select-option [value]="option.day">{{ option.label }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
       <ion-item>
         <ion-toggle [(ngModel)]="paused">Pause reminders</ion-toggle>
       </ion-item>

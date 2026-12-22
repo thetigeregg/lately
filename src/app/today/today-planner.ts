@@ -1,4 +1,5 @@
 import type { Interaction, Thread } from '../core/models/journal';
+import { describeLastCaughtUp, lastCaughtUp } from '../journal/last-caught-up';
 import type { Person } from '../core/models/person';
 import { daysBetween, relativeDay, toDay } from '../core/utils/day.util';
 
@@ -28,7 +29,7 @@ export interface Suggestion {
 /**
  * Who to reach out to on `day`, most pressing first: people something just
  * happened to, then those most overdue for their rhythm, then those with no
- * catch-up logged. Skipping someone restarts their rhythm.
+ * known catch-up. Skipping someone restarts their rhythm.
  */
 export function suggestPeople(contexts: readonly PersonContext[], day: string): Suggestion[] {
   return contexts
@@ -52,7 +53,8 @@ function rank(
     return null;
   }
 
-  const since = [lastCatchUp?.day ?? '', person.skippedOn ?? ''].sort().at(-1) ?? '';
+  const last = lastCaughtUp(person, lastCatchUp);
+  const since = [last?.day ?? '', person.skippedOn ?? ''].sort().at(-1) ?? '';
   const happened = news.filter(
     ({ thread }) =>
       thread.day &&
@@ -69,9 +71,7 @@ function rank(
     ({ thread, about }) =>
       `${about ? `${about}: ` : ''}${thread.title} was ${relativeDay(thread.day ?? day, day)}`
   );
-  reasons.push(
-    lastCatchUp ? `Last caught up ${relativeDay(lastCatchUp.day, day)}` : 'No catch-ups logged yet'
-  );
+  reasons.push(describeLastCaughtUp(last, day));
   return { person, reasons, rank: (happened.length > 0 ? 1_000_000 : 0) + overdue };
 }
 

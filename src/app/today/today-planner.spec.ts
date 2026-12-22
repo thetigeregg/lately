@@ -36,6 +36,17 @@ describe('suggestPeople', () => {
     expect(names(context('Weekly', '2027-06-08', { rhythmDays: 7 }))).toEqual(['Weekly']);
   });
 
+  it('goes by a rough answer until a later catch-up is logged', () => {
+    const estimatedCatchUp = '2027-06-01';
+    expect(names(context('Recent', null, { estimatedCatchUp }))).toEqual([]);
+    const [suggestion] = suggestPeople(
+      [context('Older', '2026-01-01', { estimatedCatchUp: '2027-04-01' })],
+      DAY
+    );
+    expect(suggestion.reasons).toEqual(['Last caught up about 2 months ago']);
+    expect(names(context('Logged', '2027-06-10', { estimatedCatchUp: '2027-01-01' }))).toEqual([]);
+  });
+
   it('puts recent news first, then the most overdue, then people never logged', () => {
     expect(
       names(

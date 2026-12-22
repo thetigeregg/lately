@@ -22,6 +22,8 @@ export interface Person {
   facts: string;
   /** Days between catch-ups before they're suggested on Today. */
   rhythmDays: number;
+  /** `YYYY-MM-DD`: roughly when I last caught up with them before logging any, or null. */
+  estimatedCatchUp: string | null;
   /** Never suggested while true. */
   paused: boolean;
   /** `YYYY-MM-DD` they can be suggested again, or null. */
@@ -62,6 +64,7 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     preferredContact: null,
     facts: '',
     rhythmDays: DEFAULT_RHYTHM_DAYS,
+    estimatedCatchUp: null,
     paused: false,
   };
 }

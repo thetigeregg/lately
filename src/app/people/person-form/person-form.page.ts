@@ -31,6 +31,8 @@ import {
   type ContactMethod,
   type PersonDetails,
 } from '../../core/models/person';
+import { relativeDay, toDay } from '../../core/utils/day.util';
+import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
 
@@ -64,6 +66,7 @@ const DEFAULT_RHYTHM = newPersonDetails('', 'keepInTouch').rhythmDays;
 })
 export class PersonFormPage implements OnInit {
   private readonly people = inject(PeopleService);
+  private readonly journal = inject(JournalService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
 
@@ -80,6 +83,23 @@ export class PersonFormPage implements OnInit {
   /** Days between catch-ups, or `CUSTOM_RHYTHM` to use `customDays`. */
   readonly rhythm = signal(DEFAULT_RHYTHM);
   readonly customDays = signal<number | null>(14);
+  /** Asked only until there's a logged catch-up to go by. */
+  readonly hasLogged = computed(() => this.journal.lastCatchUp(this.id() ?? '') !== undefined);
+  readonly estimatedCatchUp = signal<string | null>(null);
+  /** Rough answers, plus the one given earlier when editing. */
+  readonly estimates = computed(() => {
+    const saved = this.people.find(this.id() ?? '')?.estimatedCatchUp;
+    const options: { day: string | null; label: string }[] = [
+      { day: null, label: 'Not sure' },
+      { day: daysAgo(3), label: 'In the last week' },
+      { day: daysAgo(18), label: 'In the last month' },
+      { day: daysAgo(75), label: 'A few months ago' },
+      { day: daysAgo(365), label: 'A year ago or more' },
+    ];
+    return saved && !options.some(({ day }) => day === saved)
+      ? [{ day: saved, label: `About ${relativeDay(saved)}` }, ...options]
+      : options;
+  });
   readonly paused = signal(false);
   readonly facts = signal('');
   readonly birthday = signal('');
@@ -108,6 +128,7 @@ export class PersonFormPage implements OnInit {
     const isPreset = RHYTHMS.some(({ days }) => days === rhythmDays);
     this.rhythm.set(isPreset ? rhythmDays : CUSTOM_RHYTHM);
     this.customDays.set(isPreset ? 14 : rhythmDays);
+    this.estimatedCatchUp.set(person.estimatedCatchUp);
     this.paused.set(person.paused);
     this.facts.set(person.facts);
     this.yearUnknown.set(person.birthday?.startsWith('--') ?? false);
@@ -157,6 +178,7 @@ export class PersonFormPage implements OnInit {
       name: this.name(),
       kind: this.keepInTouch() ? 'keepInTouch' : 'context',
       rhythmDays: this.rhythmDays() ?? DEFAULT_RHYTHM,
+      estimatedCatchUp: this.estimatedCatchUp(),
       paused: this.paused(),
       facts: this.facts().trim(),
       birthday: birthday ? (this.yearUnknown() ? `--${birthday.slice(5)}` : birthday) : null,
@@ -164,4 +186,10 @@ export class PersonFormPage implements OnInit {
       preferredContact: this.preferredContact(),
     };
   }
+}
+
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return toDay(date);
 }

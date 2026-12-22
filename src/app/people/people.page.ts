@@ -20,6 +20,7 @@ import { addIcons } from 'ionicons';
 import { add, create } from 'ionicons/icons';
 import type { Person } from '../core/models/person';
 import { relativeDay, today } from '../core/utils/day.util';
+import { describeLastCaughtUp, lastCaughtUp } from '../journal/last-caught-up';
 import { JournalService } from '../journal/journal.service';
 import { PeopleService } from './people.service';
 
@@ -61,13 +62,12 @@ export class PeoplePage {
 
   /** When you last caught up, and the next dated thing in their life. */
   summaryOf(person: Person): { last: string; next: string } {
-    const last = this.journal.lastCatchUp(person.id);
+    const last = lastCaughtUp(person, this.journal.lastCatchUp(person.id));
     const next = this.journal
       .openThreads(person.id)
       .find((thread) => thread.day && thread.day >= today());
-    const none = person.kind === 'keepInTouch' ? 'No catch-ups logged yet' : '';
     return {
-      last: last ? `Last caught up ${relativeDay(last.day)}` : none,
+      last: last || person.kind === 'keepInTouch' ? describeLastCaughtUp(last) : '',
       next: next?.day ? `${next.title}, ${relativeDay(next.day)}` : '',
     };
   }

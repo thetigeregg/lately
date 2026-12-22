@@ -161,6 +161,32 @@ describe('people pages', () => {
     expect(open(PersonPage, sam.id).details()[0].value).toBe('Every 45 days (reminders paused)');
   });
 
+  it('form asks roughly when you last caught up, until one is logged', async () => {
+    const page = open(PersonFormPage);
+    page.name.set('Nina');
+    const recent = page.estimates().find(({ label }) => label === 'In the last month');
+    page.estimatedCatchUp.set(recent?.day ?? null);
+    await page.save();
+    const nina = people.search('Nina')[0];
+    expect(open(PersonPage, nina.id).lastCaughtUp()).toBe('Last caught up about 2 weeks ago');
+    expect(open(PersonPage, nina.id).history()).toEqual([]);
+
+    await TestBed.inject(JournalService).saveInteraction(
+      { personIds: [nina.id], method: 'text', day: today(), catchUp: true, note: '' },
+      []
+    );
+    expect(open(PersonFormPage, nina.id).hasLogged()).toBe(true);
+    expect(open(PersonPage, nina.id).lastCaughtUp()).toBe('Last caught up today (message)');
+  });
+
+  it('form keeps an earlier rough answer when edited later', async () => {
+    await people.update(sam.id, { ...sam, estimatedCatchUp: '2020-01-01' });
+    const page = open(PersonFormPage, sam.id);
+    expect(page.estimates()[0].day).toBe('2020-01-01');
+    await page.save();
+    expect(people.find(sam.id)?.estimatedCatchUp).toBe('2020-01-01');
+  });
+
   it('form deletes a person when confirmed', async () => {
     const page = open(PersonFormPage, sam.id);
     await page.remove();
