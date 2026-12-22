@@ -18,6 +18,11 @@ export const routes: Routes = [
         path: 'settings',
         loadComponent: () => import('./settings/settings.page').then((m) => m.SettingsPage),
       },
+      {
+        // Temporary (docs/ARCHITECTURE.md → Build order, step 2).
+        path: 'settings/model-test',
+        loadComponent: () => import('./model-test/model-test.page').then((m) => m.ModelTestPage),
+      },
       { path: '', redirectTo: '/tabs/today', pathMatch: 'full' },
     ],
   },
