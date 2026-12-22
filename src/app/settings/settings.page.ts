@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   AlertController,
   IonContent,
   IonHeader,
   IonInput,
   IonItem,
+  IonLabel,
   IonList,
   IonListHeader,
+  IonRouterLink,
   IonSelect,
   IonSelectOption,
   IonTitle,
@@ -16,6 +19,8 @@ import {
   type SelectCustomEvent,
   type ToggleCustomEvent,
 } from '@ionic/angular';
+import { BackupService } from '../backup/backup.service';
+import { relativeDay, toDay } from '../core/utils/day.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
 import { SettingsService, type SettingsChange } from './settings.service';
@@ -32,13 +37,16 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
     IonHeader,
     IonInput,
     IonItem,
+    IonLabel,
     IonList,
     IonListHeader,
+    IonRouterLink,
     IonSelect,
     IonSelectOption,
     IonTitle,
     IonToggle,
     IonToolbar,
+    RouterLink,
   ],
 })
 export class SettingsPage {
@@ -47,6 +55,12 @@ export class SettingsPage {
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly alerts = inject(AlertController);
 
+  private readonly backups = inject(BackupService);
+
+  readonly lastBackup = computed(() => {
+    const at = this.backups.lastBackup();
+    return at ? relativeDay(toDay(new Date(at))) : '';
+  });
   readonly weekdayNames = WEEKDAYS;
   readonly peopleCounts = [1, 2, 3, 4, 5];
   readonly problem = this.notifications.problem;

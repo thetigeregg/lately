@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   webDir: 'www',
   plugins: {
     // User data is kept out of iCloud device backups on purpose (SPEC.md →
-    // Data and security). Backups go to the owner's server only.
+    // Data and security). The owner saves backup files by hand.
     CapacitorSQLite: {
       iosDatabaseLocation: 'Library/CapacitorDatabase',
       iosExcludeFromBackup: true,

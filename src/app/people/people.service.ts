@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import { latest } from '../core/utils/day.util';
 import type { NewsItem, PersonContext } from '../today/today-planner';
 import { JournalService } from '../journal/journal.service';
 import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
@@ -54,6 +55,11 @@ export class PeopleService {
   async load(): Promise<void> {
     this.allPeople.set((await this.storage.listPeople()).map(withDefaults));
     this.relationships.set(await this.storage.listRelationships());
+  }
+
+  /** When anyone was last added or changed, or an empty string. */
+  lastChange(): string {
+    return latest(this.allPeople());
   }
 
   find(id: string): Person | undefined {

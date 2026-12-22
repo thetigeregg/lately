@@ -7,4 +7,3 @@ dist/
 .next/
 coverage/
 *.log
-docker-compose.override.yml

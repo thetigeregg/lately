@@ -16,15 +16,15 @@ export class PeopleDialogsService {
     ]);
   }
 
-  /** Runs a change and says so if it couldn't be saved. Returns whether it was. */
-  async attempt(change: () => Promise<unknown>): Promise<boolean> {
+  /** Runs something and says so, under `failure`, if it didn't work. Returns whether it did. */
+  async attempt(change: () => Promise<unknown>, failure = "Couldn't save"): Promise<boolean> {
     try {
       await change();
       return true;
     } catch (error: unknown) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
-      await this.present("Couldn't save", message, [{ text: 'OK', role: 'cancel' }]);
+      await this.present(failure, message, [{ text: 'OK', role: 'cancel' }]);
       return false;
     }
   }

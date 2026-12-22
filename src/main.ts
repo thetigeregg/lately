@@ -11,6 +11,7 @@ import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
+import { BackupService } from './app/backup/backup.service';
 import { STORAGE_ENGINE } from './app/core/data/storage-engine';
 import { StorageEngineFactory } from './app/core/data/storage-engine.factory';
 import { JournalService } from './app/journal/journal.service';
@@ -34,6 +35,7 @@ bootstrapApplication(AppComponent, {
         injector.get(PeopleService).load(),
         injector.get(JournalService).load(),
         injector.get(SettingsService).load(),
+        injector.get(BackupService).load(),
       ]);
       injector.get(NotificationsService).start();
     }),

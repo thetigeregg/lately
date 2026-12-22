@@ -41,8 +41,6 @@ yarn-error.log
 *.sqlite
 *.lately-backup
 /exports
-/nas-data
-/nas-secrets
 
 # IDEs and editors
 .idea/

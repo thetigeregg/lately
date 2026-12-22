@@ -1,0 +1,45 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/settings" text="Settings"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Back up</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <p class="list-note">
+    Saves everything in Lately to one locked file. Keep it somewhere other than this phone.
+  </p>
+  <ion-list>
+    <ion-item>
+      <ion-input
+        label="Password"
+        labelPlacement="stacked"
+        type="password"
+        autocomplete="new-password"
+        [(ngModel)]="password"
+      />
+    </ion-item>
+    <ion-item>
+      <ion-input
+        label="Password again"
+        labelPlacement="stacked"
+        type="password"
+        autocomplete="new-password"
+        [(ngModel)]="repeated"
+      />
+    </ion-item>
+  </ion-list>
+  <p class="list-note" [class.problem]="!!problem()">
+    {{
+      problem() ||
+        'At least ' +
+          minLength +
+          " characters. Keep it in your password manager: without it, the file can't be opened."
+    }}
+  </p>
+  <ion-button class="ion-margin" expand="block" [disabled]="!canSave()" (click)="save()">
+    {{ busy() ? 'Locking…' : 'Save backup file' }}
+  </ion-button>
+</ion-content>

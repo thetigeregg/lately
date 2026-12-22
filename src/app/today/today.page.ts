@@ -31,6 +31,7 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { create } from 'ionicons/icons';
+import { BackupService } from '../backup/backup.service';
 import type { Thread } from '../core/models/journal';
 import type { Person } from '../core/models/person';
 import { daysBetween, relativeDay, toDay, today } from '../core/utils/day.util';
@@ -74,7 +75,16 @@ export class TodayPage {
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly actionSheets = inject(ActionSheetController);
 
+  private readonly backups = inject(BackupService);
+
   readonly relativeDay = relativeDay;
+  readonly backupDue = computed(() => this.backups.isDue(this.day()));
+  readonly backupNote = computed(() => {
+    const at = this.backups.lastBackup();
+    return at
+      ? `Your last one was ${relativeDay(toDay(new Date(at)), this.day())}`
+      : 'Everything is only on this phone';
+  });
   readonly maxPeople = computed(() => this.settings.settings().nudges.maxPeople);
   readonly day = signal(today());
   readonly showAll = signal(false);

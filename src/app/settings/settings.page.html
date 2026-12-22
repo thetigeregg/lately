@@ -12,7 +12,7 @@
   </ion-header>
 
   @if (problem(); as problem) {
-    <p class="list-note settings-problem">
+    <p class="list-note problem">
       {{
         problem === 'blocked'
           ? 'Notifications are off for Lately. To get reminders, turn them on in the iPhone Settings app, under Apps, Lately, Notifications.'
@@ -92,4 +92,21 @@
     }
   </ion-list>
   <p class="list-note">On the day, for people you keep in touch with.</p>
+
+  <ion-list>
+    <ion-list-header>Backup</ion-list-header>
+    <ion-item routerLink="/tabs/settings/backup" [detail]="true">
+      <ion-label>Back up</ion-label>
+    </ion-item>
+    <ion-item routerLink="/tabs/settings/restore" [detail]="true">
+      <ion-label>Restore from a backup</ion-label>
+    </ion-item>
+  </ion-list>
+  <p class="list-note">
+    {{
+      lastBackup()
+        ? 'Last backed up ' + lastBackup() + '.'
+        : 'Never backed up. Everything is only on this phone.'
+    }}
+  </p>
 </ion-content>

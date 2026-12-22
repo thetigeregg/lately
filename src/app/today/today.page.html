@@ -11,6 +11,17 @@
     </ion-toolbar>
   </ion-header>
 
+  @if (backupDue()) {
+    <ion-list>
+      <ion-item routerLink="/tabs/settings/backup" [detail]="true">
+        <ion-label class="ion-text-wrap">
+          Time for a backup
+          <p>{{ backupNote() }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+  }
+
   @if (hasPeople()) {
     <ion-list-header><ion-label>Reach out</ion-label></ion-list-header>
     @for (suggestion of shown(); track suggestion.person.id) {

@@ -1,0 +1,55 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/settings" text="Settings"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Restore</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (opened(); as backup) {
+    <ion-list>
+      <ion-list-header>Backup from {{ madeOn() }}</ion-list-header>
+      @for (count of counts(); track count.label) {
+        <ion-item>
+          <ion-label>{{ count.label }}</ion-label>
+          <ion-note slot="end">{{ count.value }}</ion-note>
+        </ion-item>
+      }
+    </ion-list>
+    <p class="list-note">Restoring replaces everything in Lately on this phone with this backup.</p>
+    <ion-button
+      class="ion-margin"
+      expand="block"
+      color="danger"
+      [disabled]="busy()"
+      (click)="restore(backup)"
+    >
+      {{ busy() ? 'Restoring…' : 'Replace everything' }}
+    </ion-button>
+  } @else {
+    <p class="list-note">Choose a backup file you saved from Lately, then enter its password.</p>
+    <!-- Without `accept`, iOS offers photos and the camera too. -->
+    <input #picker type="file" accept="application/octet-stream" hidden (change)="choose(picker)" />
+    <ion-list>
+      <ion-item button [detail]="false" (click)="picker.click()">
+        <ion-label class="ion-text-wrap" [color]="fileName() ? undefined : 'primary'">
+          {{ fileName() || 'Choose file' }}
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          label="Password"
+          labelPlacement="stacked"
+          type="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+        />
+      </ion-item>
+    </ion-list>
+    <ion-button class="ion-margin" expand="block" [disabled]="!canOpen()" (click)="open()">
+      {{ busy() ? 'Opening…' : 'Open backup' }}
+    </ion-button>
+  }
+</ion-content>

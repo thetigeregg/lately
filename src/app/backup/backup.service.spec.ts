@@ -1,0 +1,145 @@
+import './web-crypto.node';
+import 'fake-indexeddb/auto';
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AppDb } from '../core/data/app-db';
+import { DexieStorageEngine } from '../core/data/dexie-storage-engine';
+import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import { newPersonDetails } from '../core/models/person';
+import { toDay, today } from '../core/utils/day.util';
+import { JournalService } from '../journal/journal.service';
+import { LogDraftService } from '../journal/log-draft.service';
+import { PeopleService } from '../people/people.service';
+import { SettingsService } from '../settings/settings.service';
+import { BackupService } from './backup.service';
+
+const files = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock('./backup-file', () => ({ saveBackupFile: files.save }));
+vi.mock(
+  '../core/data/storage-transaction-context',
+  () => import('../core/data/storage-transaction-context.node')
+);
+
+const PASSWORD = 'correct horse battery';
+
+function inDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return toDay(date);
+}
+
+describe('BackupService', () => {
+  let backups: BackupService;
+  let people: PeopleService;
+  let journal: JournalService;
+  let settings: SettingsService;
+
+  beforeEach(() => {
+    files.save.mockReset().mockResolvedValue(true);
+    TestBed.configureTestingModule({
+      providers: [
+        AppDb,
+        DexieStorageEngine,
+        { provide: STORAGE_ENGINE, useExisting: DexieStorageEngine },
+      ],
+    });
+    backups = TestBed.inject(BackupService);
+    people = TestBed.inject(PeopleService);
+    journal = TestBed.inject(JournalService);
+    settings = TestBed.inject(SettingsService);
+  });
+
+  afterEach(async () => {
+    await TestBed.inject(AppDb).delete();
+  });
+
+  async function addNinaAndLeo(): Promise<string> {
+    const nina = await people.add({ ...newPersonDetails('Nina', 'keepInTouch'), facts: 'Tea' });
+    await people.addConnected(newPersonDetails('Leo', 'context'), {
+      toId: nina.id,
+      type: 'child',
+      label: '',
+      reverseLabel: '',
+    });
+    await journal.saveInteraction(
+      { personIds: [nina.id], method: 'call', day: today(), catchUp: true, note: 'New job' },
+      [{ personId: nina.id, kind: 'theirs', title: 'Interview', day: inDays(5) }]
+    );
+    await settings.update({ nudges: { maxPeople: 4 } });
+    return nina.id;
+  }
+
+  async function savedFile(): Promise<string> {
+    expect(await backups.create(PASSWORD)).toBe(true);
+    return (files.save.mock.lastCall as [string, string])[1];
+  }
+
+  it('brings everything back after all of it is lost', async () => {
+    const ninaId = await addNinaAndLeo();
+    const file = await savedFile();
+    const madeAt = backups.lastBackup();
+
+    // A new phone, with someone else already added.
+    for (const { id } of people.people()) {
+      await people.remove(id);
+    }
+    await settings.update({ nudges: { maxPeople: 1 } });
+    await people.add(newPersonDetails('Someone else', 'keepInTouch'));
+    await TestBed.inject(LogDraftService).save({
+      details: { personIds: ['gone'], method: 'call', day: today(), catchUp: true, note: '' },
+      threads: [],
+    });
+
+    const opened = await backups.open(file, PASSWORD);
+    expect(opened.snapshot.people).toHaveLength(2);
+    expect(people.people().map(({ name }) => name)).toEqual(['Someone else']);
+
+    await backups.restore(opened);
+    // What's in storage, not just in memory.
+    await Promise.all([people.load(), journal.load(), settings.load(), backups.load()]);
+    expect(people.people().map(({ name }) => name)).toEqual(['Leo', 'Nina']);
+    expect(people.find(ninaId)?.facts).toBe('Tea');
+    expect(people.connectionsOf(ninaId)).toMatchObject([{ name: 'Leo', role: 'child' }]);
+    expect(journal.history(ninaId)).toMatchObject([{ note: 'New job' }]);
+    expect(journal.openThreads(ninaId)).toMatchObject([{ title: 'Interview' }]);
+    expect(settings.settings().nudges.maxPeople).toBe(4);
+    expect(await TestBed.inject(LogDraftService).load()).toBeNull();
+    expect(backups.lastBackup()).toBe(madeAt);
+  });
+
+  it('changes nothing when restoring fails', async () => {
+    await addNinaAndLeo();
+    const opened = await backups.open(await savedFile(), PASSWORD);
+    vi.spyOn(TestBed.inject(STORAGE_ENGINE), 'putInteraction').mockRejectedValueOnce(
+      new Error('disk full')
+    );
+    await expect(backups.restore(opened)).rejects.toThrow('disk full');
+    await Promise.all([people.load(), journal.load()]);
+    expect(people.people()).toHaveLength(2);
+    expect(journal.history(people.search('Nina')[0].id)).toHaveLength(1);
+  });
+
+  it("isn't recorded when canceled", async () => {
+    await addNinaAndLeo();
+    files.save.mockResolvedValue(false);
+    expect(await backups.create(PASSWORD)).toBe(false);
+    expect(backups.lastBackup()).toBeNull();
+  });
+
+  it('is suggested a week after the first person, if never made', async () => {
+    expect(backups.isDue(inDays(60))).toBe(false);
+    await addNinaAndLeo();
+    expect(backups.isDue(inDays(6))).toBe(false);
+    expect(backups.isDue(inDays(7))).toBe(true);
+  });
+
+  it('is suggested after a month only if something changed', async () => {
+    const ninaId = await addNinaAndLeo();
+    await savedFile();
+    expect(backups.isDue(inDays(60))).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await people.setReminder(ninaId, { skippedOn: today() });
+    expect(backups.isDue(inDays(29))).toBe(false);
+    expect(backups.isDue(inDays(30))).toBe(true);
+  });
+});

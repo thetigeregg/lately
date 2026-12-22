@@ -19,7 +19,7 @@ It is a personal app for one user, on iPhone (currently a 16 Pro), and will neve
 - **Low upkeep.** It should still be useful when I'm being lazy about it.
 - **Encourage, don't guilt.** No streaks, scores, or red overdue badges.
 - **Give a reason, not just a timer.** Nudges use what's going on in someone's life when possible.
-- **Private.** Data leaves the phone only for backup to my server or a manual export. No iCloud backup.
+- **Private.** Data leaves the phone only as a locked backup file that I save myself. No server, no iCloud backup.
 - **I decide what's worth tracking.** The app doesn't interpret my notes.
 
 ## Core loop
@@ -95,13 +95,13 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 2. **People:** the keep-in-touch list and search across everyone.
 3. **Person:** recap, open threads, connections, facts, and history.
 4. **Capture:** reachable from anywhere.
-5. **Settings:** nudge timing, groups, Face ID lock, backup, and export.
+5. **Settings:** nudge timing, groups, Face ID lock, and backup.
 
 ## Data and security
 
-- Backup goes to my server only, never iCloud. Backups are encrypted on the phone, so the server can't read them.
+- I back up by saving a file locked with a password, wherever I choose. Today suggests one after a month if something changed, or after a week if there's never been one.
+- Restoring shows what's in a backup, then replaces everything.
 - App data must also be excluded from the iPhone's own iCloud device backup.
-- Manual export is included in the first version.
 - The app can be locked with Face ID.
 
 ## Not in the first version

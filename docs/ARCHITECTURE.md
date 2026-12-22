@@ -13,7 +13,7 @@ Baseline: PokePaper (`poke-tcg`), the closest sister app because it's local-firs
 | Storage   | SQLite on the phone; IndexedDB (Dexie) in the browser for development | Scaffolded       |
 | Dictation | The iPhone keyboard's own                                             | Nothing to build |
 | Nudges    | Local notifications scheduled on the phone; no Firebase               | Done             |
-| Backup    | Encrypted snapshots to one small container on the NAS                 | Not started      |
+| Backup    | Password-protected file, saved by hand; no server                     | Done             |
 | Releases  | GitHub releases and TestFlight, as in the sister apps                 | Not started      |
 
 There is no deployed web version and, for now, no over-the-air updates.
@@ -33,14 +33,13 @@ There is no deployed web version and, for now, no over-the-air updates.
 - The database is excluded from iCloud device backups (`iosExcludeFromBackup`).
 - It relies on iOS file protection; it isn't separately encrypted.
 
-## Backup (planned)
+## Backup
 
-- After changes, the phone encrypts a complete, versioned snapshot and uploads it when it can reach the server.
-- The server only stores and returns dated snapshots. It never has the key.
-- One container, reachable only on the tailnet, with an access token as well.
-- A recovery key is shown once, to keep in a password manager. Without it, a lost phone means unreadable backups.
-- Settings shows when the last backup succeeded, and restoring must be tested before real data is entered.
-- Manual export uses the same snapshot format.
+- There's no server. Settings makes one file with everything except an unfinished log entry, and the iOS share sheet saves it wherever the owner likes.
+- The file is encrypted with AES-256-GCM. The key comes from the password through PBKDF2 (SHA-256, 600,000 rounds), using the web view's own crypto. The password isn't stored; without it the file can't be opened.
+- `lastBackup` is recorded only once the share sheet reports that the file was saved.
+- Restoring replaces everything in one transaction, so a failure changes nothing.
+- When stored data changes shape, old backups must still restore: services fill in missing fields when loading.
 
 ## Decisions
 
@@ -49,6 +48,10 @@ There is no deployed web version and, for now, no over-the-air updates.
 Apple's on-device model was tested at pulling threads and people out of notes, on an iPhone 16 Pro with 15 made-up notes. It got 13 of 23 threads completely right; the rest had a wrong detail, usually the date, or were missed. That's not reliable enough to be worth confirming every suggestion, and a cloud model would mean sending private notes off the phone.
 
 The test screen and prompt are in git history (commit `434422d`), in case a later model is worth another look.
+
+### No server (2026-12-22)
+
+Automatic encrypted backups to the NAS were planned and dropped: a server, container, and tailnet for one person's few hundred kilobytes wasn't worth it. A backup file saved by hand does the job.
 
 ### No iPhone Contacts (2026-12-22)
 
@@ -71,9 +74,9 @@ npm run open:ios     # then run the App DEV scheme
 
 ## Repository
 
-Planned as a public GitHub repo with the sister apps' rules. Real people, notes, server addresses, and keys never go in it.
+Planned as a public GitHub repo with the sister apps' rules. Real people, notes, backups, and keys never go in it.
 
-CI, CodeQL, secret scanning, and Dependabot are configured here. The release, TestFlight, and Claude workflows come with the GitHub setup, and Docker checks with the server.
+CI, CodeQL, secret scanning, and Dependabot are configured here. The release, TestFlight, and Claude workflows come with the GitHub setup.
 
 ## Build order
 
@@ -81,5 +84,5 @@ CI, CodeQL, secret scanning, and Dependabot are configured here. The release, Te
 2. Test Apple's model on made-up notes. **Done, and dropped.**
 3. People, relationships, threads, and capture. **Done.**
 4. Nudges. **Done.**
-5. Encrypted backup, before entering real data.
+5. Backup files, before entering real data. **Done.**
 6. GitHub repo, rules, and TestFlight. Can move earlier.

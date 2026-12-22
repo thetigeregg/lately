@@ -26,17 +26,10 @@ test-results
 .idea
 *.log
 
-# Local data directories
-nas-data
-
 # Lockfiles (avoid large diffs)
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
-
-# Docker Compose (avoid env interpolation issues)
-docker-compose*.yml
-compose*.yml
 
 # Binary assets
 *.png
