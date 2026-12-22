@@ -37,12 +37,13 @@ export class LogDraftService {
     const { kind, id } = startedFor;
     const matches = ({ startedFor: from, details: { personIds } }: LogDraft): boolean => {
       const startedHere = from?.kind === kind && from.id === id;
-      if (kind === 'group') {
+      if (kind === 'group' || personIds.length === 0) {
         return startedHere;
       }
-      return startedHere
-        ? personIds.length === 0 || personIds.includes(id)
-        : personIds.length === 1 && personIds[0] === id;
+      // A note about several people opens where it was started, if that still
+      // fits; otherwise from any of them, so it's never out of reach.
+      const elsewhere = from && (from.kind === 'group' || personIds.includes(from.id));
+      return personIds.includes(id) && (startedHere || !elsewhere || personIds.length === 1);
     };
     return newestFirst.find(matches) ?? null;
   }
