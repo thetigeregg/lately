@@ -1,6 +1,6 @@
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActionSheetController, AlertController, NavController } from '@ionic/angular';
+import { AlertController, NavController } from '@ionic/angular';
 import { vi } from 'vitest';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { ME_ID } from '../core/models/relationship';
@@ -36,12 +36,6 @@ const alerts = {
   ),
 };
 
-const actionSheets = {
-  create: vi.fn((_options: { buttons: { text: string }[] }) =>
-    Promise.resolve({ present: () => Promise.resolve() })
-  ),
-};
-
 function open<T>(page: Type<T>, id?: string): T {
   const fixture = TestBed.createComponent(page);
   if (id) {
@@ -63,7 +57,6 @@ describe('people pages', () => {
         { provide: STORAGE_ENGINE, useValue: storage },
         { provide: NavController, useValue: nav },
         { provide: AlertController, useValue: alerts },
-        { provide: ActionSheetController, useValue: actionSheets },
       ],
     });
     // Without their templates, which need a real browser.
@@ -102,19 +95,12 @@ describe('people pages', () => {
     expect(page.summaryOf(sam)).toEqual({ last: 'Last caught up today', next: 'Surgery, today' });
   });
 
-  it('person page shows filled-in details and a dialable number', () => {
+  it('person page shows only filled-in details', () => {
     const page = open(PersonPage, sam.id);
-    expect(page.dialable()).toBe('5550100000');
     expect(page.details()).toEqual([
       { label: 'Birthday', value: 'March 3' },
       { label: 'Phone', value: '(555) 010-0000' },
     ]);
-  });
-
-  it('person page offers to call or text when reaching out', async () => {
-    await open(PersonPage, sam.id).reachOut();
-    const [{ buttons }] = actionSheets.create.mock.calls[0];
-    expect(buttons.map((button) => button.text)).toEqual(['Call', 'Text', 'Cancel']);
   });
 
   it('person page removes a connection only when confirmed', async () => {

@@ -26,7 +26,7 @@ It is a personal app for one user, on iPhone (currently a 16 Pro), and will neve
 
 1. **Nudge:** suggests someone, with a reason and an easy first step.
 2. **Prep:** a 10-second recap of their life and what to ask about.
-3. **Connect:** call or text from the app, or see them in person.
+3. **Connect:** however I normally reach them. The app doesn't start calls or messages.
 4. **Capture:** log it and type or dictate a few lines.
 5. **Follow up:** open threads feed the next nudge.
 
@@ -91,7 +91,7 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 - Days, times, and maximum people per nudge are configurable, with optional overrides per person.
 - Default: one or two people, twice a week _(proposed)_.
 - Birthdays and dated threads can trigger nudges outside the normal rhythm _(proposed)_.
-- Each nudge offers: connect, log it, snooze, or skip. People can also be paused.
+- Each nudge offers: log it, snooze, or skip. People can also be paused.
 - After repeated dismissals, suggest a smaller step (text instead of call) or a slower rhythm.
 
 ## Screens
@@ -117,6 +117,7 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 - Calendar integration
 - Home Screen widgets
 - Sharing with a partner or other users
+- Starting calls or messages from the app (I use a different platform for each person)
 - Automatic call or text tracking (iOS restricts access to that history)
 - Accounts, onboarding, and App Store release
 

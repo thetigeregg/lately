@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  ActionSheetController,
   IonBackButton,
   IonButton,
   IonButtons,
@@ -16,8 +15,6 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import type { Interaction } from '../../core/models/journal';
-import { addIcons } from 'ionicons';
-import { call, chatbubble } from 'ionicons/icons';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
@@ -51,8 +48,6 @@ export class PersonPage {
   readonly formatDay = formatDay;
   readonly relativeDay = relativeDay;
 
-  private readonly actionSheets = inject(ActionSheetController);
-
   readonly id = input.required<string>();
   readonly person = computed(() => this.people.find(this.id()));
   readonly connections = computed(() => this.people.connectionsOf(this.id()));
@@ -74,8 +69,6 @@ export class PersonPage {
         .map((thread) => ({ thread, about: `${person.name} (${role})` }));
     });
   });
-  /** Only what a phone link accepts, so "(555) 010-0000" works. */
-  readonly dialable = computed(() => (this.person()?.phone ?? '').replace(/[^\d+*#]/g, ''));
 
   readonly details = computed(() => {
     const person = this.person();
@@ -90,26 +83,6 @@ export class PersonPage {
       { label: 'Phone', value: person.phone },
     ].filter((detail) => detail.value);
   });
-
-  constructor() {
-    addIcons({ call, chatbubble });
-  }
-
-  /** Asks whether to call or text, then opens that app. */
-  async reachOut(): Promise<void> {
-    const open = (scheme: string) => (): void => {
-      window.location.href = `${scheme}:${this.dialable()}`;
-    };
-    const sheet = await this.actionSheets.create({
-      header: this.person()?.name,
-      buttons: [
-        { text: 'Call', icon: 'call', handler: open('tel') },
-        { text: 'Text', icon: 'chatbubble', handler: open('sms') },
-        { text: 'Cancel', role: 'cancel' },
-      ],
-    });
-    await sheet.present();
-  }
 
   describe({ method, catchUp, personIds }: Interaction): string {
     const what = { call: 'Call', visit: 'Visit', text: catchUp ? 'Text' : 'Quick text' }[method];

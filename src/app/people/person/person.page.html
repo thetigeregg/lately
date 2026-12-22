@@ -19,9 +19,6 @@
     }
 
     <div class="contact-actions">
-      @if (person.phone) {
-        <ion-button fill="outline" (click)="reachOut()">Reach out</ion-button>
-      }
       <ion-button routerLink="/tabs/people/log" [queryParams]="{ person: id() }">
         Log contact
       </ion-button>
