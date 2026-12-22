@@ -101,7 +101,12 @@ export class NotificationsService {
     // Scheduling without permission would ask for it.
     const allowed = (await LocalNotifications.checkPermissions()).display === 'granted';
     const planned = allowed
-      ? planNotifications(this.people.reminderContexts(), settings, new Date())
+      ? planNotifications(
+          this.people.reminderContexts(),
+          this.people.keepInTouch(),
+          settings,
+          new Date()
+        )
       : [];
 
     // Reusing IDs replaces the old plan in place, so an interruption can't

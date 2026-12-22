@@ -17,7 +17,8 @@ import {
 import { CONTACT_METHOD_LABELS, rhythmLabel } from '../../core/models/person';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
-import { describeLastCaughtUp, lastCaughtUp } from '../../journal/last-caught-up';
+import { describeLastCaughtUp } from '../../journal/last-caught-up';
+import { GroupsService } from '../../groups/groups.service';
 import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService, type PersonConnection } from '../people.service';
@@ -44,6 +45,7 @@ import { PeopleService, type PersonConnection } from '../people.service';
 })
 export class PersonPage {
   private readonly people = inject(PeopleService);
+  private readonly groups = inject(GroupsService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly journal = inject(JournalService);
 
@@ -52,6 +54,7 @@ export class PersonPage {
 
   readonly id = input.required<string>();
   readonly person = computed(() => this.people.find(this.id()));
+  readonly group = computed(() => this.groups.groupOf(this.id()));
   readonly connections = computed(() => this.people.connectionsOf(this.id()));
   readonly openThreads = computed(() => this.journal.openThreads(this.id()));
   readonly resolvedThreads = computed(() => this.journal.resolvedThreads(this.id()));
@@ -59,7 +62,7 @@ export class PersonPage {
   readonly lastCaughtUp = computed(() => {
     const person = this.person();
     const logged = this.journal.lastCatchUp(this.id());
-    const last = person ? lastCaughtUp(person, logged) : null;
+    const last = person ? this.people.lastCaughtUpWith(person) : null;
     const text = describeLastCaughtUp(last);
     return logged && last && !last.estimated
       ? `${text} (${CONTACT_METHOD_LABELS[logged.method].toLowerCase()})`
@@ -75,7 +78,12 @@ export class PersonPage {
     if (!person) {
       return [];
     }
-    const rhythm = `${rhythmLabel(person.rhythmDays)}${person.paused ? ' (reminders paused)' : ''}`;
+    const group = this.group();
+    const rhythms = [
+      ...(group ? [`With ${group.name}`] : []),
+      ...(!group || person.remindSeparately ? [rhythmLabel(person.rhythmDays)] : []),
+    ];
+    const rhythm = `${rhythms.join(' and ')}${person.paused ? ' (reminders paused)' : ''}`;
     return [
       { label: 'Keep in touch', value: person.kind === 'keepInTouch' ? rhythm : '' },
       { label: 'Good to know', value: person.facts },

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Interaction, Thread } from '../models/journal';
 import { newPersonDetails, type Person } from '../models/person';
+import type { Group } from '../models/group';
 import type { Relationship } from '../models/relationship';
 import { DEFAULT_SETTINGS, type UserSettings } from '../models/settings';
 import { NestedTransactionScopeError } from './storage-engine';
@@ -97,6 +98,15 @@ export function describeStorageEngineContract(
         await engine.putRelationship(contractRelationship('r2'));
         await engine.deleteRelationship('r1');
         expect(await engine.listRelationships()).toEqual([contractRelationship('r2')]);
+      });
+
+      it('stores, replaces, and deletes groups', async () => {
+        const group = { id: 'g1', name: 'Parents', memberIds: ['p1', 'p2'] } as Group;
+        await engine.putGroup(group);
+        await engine.putGroup({ ...group, id: 'g2' });
+        await engine.putGroup({ ...group, name: 'Mom and Dad' });
+        await engine.deleteGroup('g2');
+        expect(await engine.listGroups()).toEqual([{ ...group, name: 'Mom and Dad' }]);
       });
 
       it('rolls back a person and their relationships together', async () => {

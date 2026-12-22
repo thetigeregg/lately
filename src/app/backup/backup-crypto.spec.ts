@@ -51,7 +51,7 @@ describe('backup files', () => {
   });
 
   it('refuse newer versions, missing parts, and absurd work', async () => {
-    await expect(decryptBackup(changed({ version: 2 }), PASSWORD)).rejects.toThrow('newer version');
+    await expect(decryptBackup(changed({ version: 3 }), PASSWORD)).rejects.toThrow('newer version');
     await expect(decryptBackup(changed({ salt: undefined }), PASSWORD)).rejects.toThrow('damaged');
     await expect(decryptBackup(changed({ iv: '*' }), PASSWORD)).rejects.toThrow('damaged');
     await expect(decryptBackup(changed({ iterations: 1e12 }), PASSWORD)).rejects.toThrow('damaged');

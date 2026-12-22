@@ -1,0 +1,72 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="backHref()" text="Cancel"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ groupId() ? 'Edit group' : 'New group' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="!canSave()" (click)="save()">Save</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list>
+    <ion-item>
+      <ion-input
+        label="Name"
+        labelPlacement="stacked"
+        placeholder="Mom and Dad, the neighbors"
+        autocapitalize="words"
+        [(ngModel)]="name"
+      />
+    </ion-item>
+    <app-rhythm-field [(days)]="rhythmDays" />
+    <ion-item>
+      <ion-select label="Catching up with" [(ngModel)]="catchUpWith">
+        <ion-select-option value="anyone">Anyone in it</ion-select-option>
+        <ion-select-option value="everyone">Everyone in it</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-toggle [(ngModel)]="paused">Pause reminders</ion-toggle>
+    </ion-item>
+  </ion-list>
+  <p class="list-note">
+    {{
+      paused()
+        ? "The group isn't suggested until you turn this off. Birthday reminders still arrive."
+        : catchUpWith() === 'anyone'
+          ? 'Catching up with one of them counts for the whole group.'
+          : 'The group stays due until you have caught up with each of them.'
+    }}
+  </p>
+
+  <ion-list>
+    <ion-list-header><ion-label>People</ion-label></ion-list-header>
+    @for (candidate of candidates(); track candidate.person.id) {
+      <ion-item>
+        <ion-checkbox
+          [checked]="memberIds().includes(candidate.person.id)"
+          [disabled]="!!candidate.elsewhere"
+          (ionChange)="setMember(candidate.person.id, $event.detail.checked)"
+        >
+          {{ candidate.person.name }}
+          @if (candidate.elsewhere) {
+            (in {{ candidate.elsewhere }})
+          }
+        </ion-checkbox>
+      </ion-item>
+    }
+  </ion-list>
+  <p class="list-note">
+    Choose at least two people you keep in touch with. They're suggested together instead of one by
+    one.
+  </p>
+
+  @if (groupId()) {
+    <ion-button class="ion-margin" expand="block" fill="clear" color="danger" (click)="remove()">
+      Delete group
+    </ion-button>
+  }
+</ion-content>

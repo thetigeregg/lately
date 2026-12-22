@@ -1,5 +1,5 @@
-import type { Interaction, Thread } from '../core/models/journal';
-import { describeLastCaughtUp, lastCaughtUp } from '../journal/last-caught-up';
+import type { Thread } from '../core/models/journal';
+import { describeLastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
 import type { Person } from '../core/models/person';
 import { daysBetween, relativeDay, toDay } from '../core/utils/day.util';
 
@@ -15,46 +15,51 @@ export interface NewsItem {
   about: string;
 }
 
-export interface PersonContext {
-  person: Person;
-  lastCatchUp: Interaction | undefined;
+/** What a person and a group have in common for reminders. */
+export type ReminderTarget = Pick<
+  Person,
+  'id' | 'name' | 'rhythmDays' | 'paused' | 'snoozedUntil' | 'skippedOn'
+>;
+
+export interface ReminderContext {
+  kind: 'person' | 'group';
+  target: ReminderTarget;
+  last: LastCaughtUp | null;
+  /** The member a group is waiting for, or empty. */
+  waitingFor: string;
   news: readonly NewsItem[];
 }
 
 export interface Suggestion {
-  person: Person;
+  kind: ReminderContext['kind'];
+  target: ReminderTarget;
   reasons: string[];
 }
 
 /**
- * Who to reach out to on `day`, most pressing first: people something just
+ * Who to reach out to on `day`, most pressing first: those something just
  * happened to, then those most overdue for their rhythm, then those with no
  * known catch-up. Skipping someone restarts their rhythm.
  */
-export function suggestPeople(contexts: readonly PersonContext[], day: string): Suggestion[] {
+export function suggestPeople(contexts: readonly ReminderContext[], day: string): Suggestion[] {
   return contexts
     .flatMap((context) => {
       const ranked = rank(context, day);
       return ranked ? [ranked] : [];
     })
-    .sort((a, b) => b.rank - a.rank || a.person.name.localeCompare(b.person.name))
-    .map(({ person, reasons }) => ({ person, reasons }));
+    .sort((a, b) => b.rank - a.rank || a.target.name.localeCompare(b.target.name))
+    .map(({ kind, target, reasons }) => ({ kind, target, reasons }));
 }
 
 function rank(
-  { person, lastCatchUp, news }: PersonContext,
+  { kind, target, last, waitingFor, news }: ReminderContext,
   day: string
 ): (Suggestion & { rank: number }) | null {
-  if (
-    person.kind !== 'keepInTouch' ||
-    person.paused ||
-    (person.snoozedUntil && person.snoozedUntil > day)
-  ) {
+  if (target.paused || (target.snoozedUntil && target.snoozedUntil > day)) {
     return null;
   }
 
-  const last = lastCaughtUp(person, lastCatchUp);
-  const since = [last?.day ?? '', person.skippedOn ?? ''].sort().at(-1) ?? '';
+  const since = [last?.day ?? '', target.skippedOn ?? ''].sort().at(-1) ?? '';
   const happened = news.filter(
     ({ thread }) =>
       thread.day &&
@@ -62,7 +67,7 @@ function rank(
       thread.day < day &&
       daysBetween(thread.day, day) <= ASK_ABOUT_DAYS
   );
-  const overdue = since ? daysBetween(since, day) / person.rhythmDays : 0;
+  const overdue = since ? daysBetween(since, day) / target.rhythmDays : 0;
   if (happened.length === 0 && since && overdue < 1) {
     return null;
   }
@@ -71,8 +76,8 @@ function rank(
     ({ thread, about }) =>
       `${about ? `${about}: ` : ''}${thread.title} was ${relativeDay(thread.day ?? day, day)}`
   );
-  reasons.push(describeLastCaughtUp(last, day));
-  return { person, reasons, rank: (happened.length > 0 ? 1_000_000 : 0) + overdue };
+  reasons.push(describeLastCaughtUp(last, day, waitingFor));
+  return { kind, target, reasons, rank: (happened.length > 0 ? 1_000_000 : 0) + overdue };
 }
 
 /** The next time a birthday (`YYYY-MM-DD` or `--MM-DD`) comes around, on or after `day`. */

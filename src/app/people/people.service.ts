@@ -1,7 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import { latest } from '../core/utils/day.util';
-import type { NewsItem, PersonContext } from '../today/today-planner';
+import { searchable } from '../core/utils/text.util';
+import { GroupsService } from '../groups/groups.service';
+import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
+import type { Group } from '../core/models/group';
+import type { NewsItem, ReminderContext } from '../today/today-planner';
 import { JournalService } from '../journal/journal.service';
 import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
 import {
@@ -30,6 +34,7 @@ export type NewRelationship = Omit<Relationship, 'id'>;
 export class PeopleService {
   private readonly storage = inject(STORAGE_ENGINE);
   private readonly journal = inject(JournalService);
+  private readonly groups = inject(GroupsService);
   private readonly allPeople = signal<readonly Person[]>([]);
   private readonly relationships = signal<readonly Relationship[]>([]);
 
@@ -42,14 +47,24 @@ export class PeopleService {
     this.people().filter((person) => person.kind === 'keepInTouch')
   );
 
-  /** What Today and reminders go by for everyone I keep in touch with. */
-  readonly reminderContexts = computed((): PersonContext[] =>
-    this.keepInTouch().map((person) => ({
-      person,
-      lastCatchUp: this.journal.lastCatchUp(person.id),
-      news: this.newsAround(person.id),
-    }))
-  );
+  /** What Today and reminders go by: each group, and everyone reminded about on their own. */
+  readonly reminderContexts = computed((): ReminderContext[] => [
+    ...this.groups.groups().map((group): ReminderContext => ({
+      kind: 'group',
+      target: group,
+      ...this.lastCaughtUpWithGroup(group),
+      news: this.newsAroundGroup(group),
+    })),
+    ...this.keepInTouch()
+      .filter((person) => person.remindSeparately || !this.groups.groupOf(person.id))
+      .map((person): ReminderContext => ({
+        kind: 'person',
+        target: person,
+        last: this.lastCaughtUpWith(person),
+        waitingFor: '',
+        news: this.newsAround(person.id),
+      })),
+  ]);
 
   /** Must finish before the app shows people (main.ts). */
   async load(): Promise<void> {
@@ -103,6 +118,52 @@ export class PeopleService {
     return [...newsOf(personId, ''), ...connected];
   }
 
+  lastCaughtUpWith(person: Person): LastCaughtUp | null {
+    return lastCaughtUp(person, this.journal.lastCatchUp(person.id));
+  }
+
+  /** In the order they're listed everywhere else. */
+  membersOf(group: Group): Person[] {
+    return this.people().filter((person) => group.memberIds.includes(person.id));
+  }
+
+  /**
+   * The latest catch-up with anyone in the group or, if it takes everyone,
+   * the one longest ago, with who that was. Paused members aren't waited for.
+   */
+  lastCaughtUpWithGroup(group: Group): { last: LastCaughtUp | null; waitingFor: string } {
+    const members = this.membersOf(group);
+    const everyone = group.catchUpWith === 'everyone';
+    const active = members.filter((person) => !person.paused);
+    const byDay = (everyone && active.length > 0 ? active : members)
+      .map((person) => ({ name: person.name, last: this.lastCaughtUpWith(person) }))
+      .sort((a, b) => (a.last?.day ?? '').localeCompare(b.last?.day ?? ''));
+    const chosen = byDay.at(everyone ? 0 : -1);
+    const together = byDay.every(({ last }) => last?.day === chosen?.last?.day);
+    return {
+      last: chosen?.last ?? null,
+      waitingFor: everyone && !together && chosen ? chosen.name : '',
+    };
+  }
+
+  /** What's going on with the members, then with people connected to them. */
+  newsAroundGroup(group: Group): NewsItem[] {
+    const members = this.membersOf(group).filter((person) => !person.paused);
+    const news = members.map((person) => ({ person, items: this.newsAround(person.id) }));
+    const own = news.flatMap(({ person, items }) =>
+      items.filter(({ about }) => !about).map(({ thread }) => ({ thread, about: person.name }))
+    );
+    const connected = news.flatMap(({ items }) => items.filter(({ about }) => about));
+    // Members are often connected to each other, or to the same people.
+    const byThread = new Map<string, NewsItem>();
+    for (const item of [...own, ...connected]) {
+      if (!byThread.has(item.thread.id)) {
+        byThread.set(item.thread.id, item);
+      }
+    }
+    return [...byThread.values()];
+  }
+
   /** Snoozes or skips someone on Today. */
   async setReminder(
     id: string,
@@ -134,27 +195,50 @@ export class PeopleService {
   }
 
   async update(id: string, details: PersonDetails): Promise<void> {
-    await this.change(id, { ...details, name: details.name.trim() });
+    const change = { ...details, name: details.name.trim() };
+    if (details.kind === 'keepInTouch' || !this.groups.groupOf(id)) {
+      await this.change(id, change);
+      return;
+    }
+    // Groups are only for people to keep in touch with.
+    const person = this.changed(id, change);
+    await this.storage.runInTransaction(['people', 'personGroups'], async () => {
+      await this.storage.putPerson(person);
+      await this.groups.removePersonFromStorage(id);
+    });
+    this.show(person);
+    this.groups.forgetPerson(id);
   }
 
   private async change(id: string, change: Partial<Person>): Promise<void> {
+    const person = this.changed(id, change);
+    await this.storage.putPerson(person);
+    this.show(person);
+  }
+
+  private changed(id: string, change: Partial<Person>): Person {
     const existing = this.find(id);
     if (!existing) {
       throw new Error('This person no longer exists.');
     }
-    const person = { ...existing, ...change, updatedAt: new Date().toISOString() };
-    await this.storage.putPerson(person);
-    this.allPeople.update((people) => people.map((other) => (other.id === id ? person : other)));
+    return { ...existing, ...change, updatedAt: new Date().toISOString() };
   }
 
-  /** Deletes the person with their relationships, threads, and place in the contact log. */
+  private show(person: Person): void {
+    this.allPeople.update((people) =>
+      people.map((other) => (other.id === person.id ? person : other))
+    );
+  }
+
+  /** Deletes the person with their relationships, threads, and place in groups and the contact log. */
   async remove(id: string): Promise<void> {
     const theirs = this.relationships().filter((r) => r.fromId === id || r.toId === id);
     await this.storage.runInTransaction(
-      ['people', 'relationships', 'threads', 'interactions'],
+      ['people', 'relationships', 'personGroups', 'threads', 'interactions'],
       async () => {
         await this.storage.deletePerson(id);
         await this.journal.deletePersonFromStorage(id);
+        await this.groups.removePersonFromStorage(id);
         for (const relationship of theirs) {
           await this.storage.deleteRelationship(relationship.id);
         }
@@ -163,6 +247,7 @@ export class PeopleService {
     this.allPeople.update((people) => people.filter((person) => person.id !== id));
     this.relationships.update((all) => all.filter((r) => !theirs.includes(r)));
     this.journal.forgetPerson(id);
+    this.groups.forgetPerson(id);
   }
 
   /** Does nothing if the same connection exists, whichever way round it was entered. */
@@ -240,13 +325,4 @@ function createRelationship(details: NewRelationship): Relationship {
     // Most custom connections read the same both ways ("roommate").
     reverseLabel: custom ? details.reverseLabel.trim() || label : '',
   };
-}
-
-/** Lowercase without accents, so "jose" finds "José". */
-function searchable(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
 }

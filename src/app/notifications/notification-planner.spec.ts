@@ -1,13 +1,13 @@
 import { newPersonDetails, type Person } from '../core/models/person';
 import { DEFAULT_SETTINGS, type UserSettings } from '../core/models/settings';
-import type { PersonContext } from '../today/today-planner';
-import { planNotifications } from './notification-planner';
+import { lastCaughtUp } from '../journal/last-caught-up';
+import { planNotifications, type PlannedNotification } from './notification-planner';
 
 // A Monday, at noon.
 const NOW = new Date(2027, 2, 1, 12, 0);
 
-function context(name: string, change: Partial<Person> = {}): PersonContext {
-  const person: Person = {
+function person(name: string, change: Partial<Person> = {}): Person {
+  return {
     ...newPersonDetails(name, 'keepInTouch'),
     id: name.toLowerCase(),
     snoozedUntil: null,
@@ -16,7 +16,18 @@ function context(name: string, change: Partial<Person> = {}): PersonContext {
     updatedAt: '',
     ...change,
   };
-  return { person, lastCatchUp: undefined, news: [] };
+}
+
+/** With nobody in a group. */
+function plan(people: Person[], wanted: UserSettings): PlannedNotification[] {
+  const contexts = people.map((target) => ({
+    kind: 'person' as const,
+    target,
+    last: lastCaughtUp(target, undefined),
+    waitingFor: '',
+    news: [],
+  }));
+  return planNotifications(contexts, people, wanted, NOW);
 }
 
 function settings(
@@ -31,12 +42,12 @@ function settings(
 
 describe('planNotifications', () => {
   it('plans nothing while reminders are off', () => {
-    const nina = context('Nina', { birthday: '1990-03-20' });
-    expect(planNotifications([nina], DEFAULT_SETTINGS, NOW)).toEqual([]);
+    const nina = person('Nina', { birthday: '1990-03-20' });
+    expect(plan([nina], DEFAULT_SETTINGS)).toEqual([]);
   });
 
   it('reminds on the chosen days for four weeks, then asks to open the app', () => {
-    const planned = planNotifications([context('Nina')], settings({ enabled: true }), NOW);
+    const planned = plan([person('Nina')], settings({ enabled: true }));
     expect(planned).toHaveLength(9);
     expect(planned[0]).toEqual({
       at: new Date(2027, 2, 3, 18, 0),
@@ -52,23 +63,22 @@ describe('planNotifications', () => {
 
   it('only names people who will be due that day', () => {
     // Due 30 days later, on March 12.
-    const theo = context('Theo', { estimatedCatchUp: '2027-02-10' });
-    const planned = planNotifications([theo], settings({ enabled: true }), NOW);
+    const theo = person('Theo', { estimatedCatchUp: '2027-02-10' });
+    const planned = plan([theo], settings({ enabled: true }));
     expect(planned[0].at).toEqual(new Date(2027, 2, 14, 18, 0));
   });
 
   it('names no more people than the limit', () => {
-    const people = ['Nina', 'Ray', 'Theo', 'Uma'].map((name) => context(name));
+    const people = ['Nina', 'Ray', 'Theo', 'Uma'].map((name) => person(name));
     const texts = (maxPeople: number): string =>
-      planNotifications(people, settings({ enabled: true, maxPeople }), NOW)[0].text;
+      plan(people, settings({ enabled: true, maxPeople }))[0].text;
     expect(texts(2)).toBe('Time to catch up with Nina and Ray');
     expect(texts(3)).toBe('Time to catch up with Nina, Ray, and Theo');
   });
 
   it('skips a time that has passed or is about to', () => {
     const first = (time: string): Date =>
-      planNotifications([context('Nina')], settings({ enabled: true, weekdays: [1], time }), NOW)[0]
-        .at;
+      plan([person('Nina')], settings({ enabled: true, weekdays: [1], time }))[0].at;
     expect(first('12:02')).toEqual(new Date(2027, 2, 1, 12, 2));
     expect(first('12:00')).toEqual(new Date(2027, 2, 8, 12, 0));
   });
@@ -76,11 +86,11 @@ describe('planNotifications', () => {
   it('reminds of birthdays, next year once the time has passed', () => {
     const birthdays = settings({}, { enabled: true });
     const people = [
-      context('Nina', { birthday: '1990-03-01' }),
-      context('Theo', { birthday: '--03-02' }),
-      context('Ray', { birthday: '1960-03-05', paused: true }),
+      person('Nina', { birthday: '1990-03-01' }),
+      person('Theo', { birthday: '--03-02' }),
+      person('Ray', { birthday: '1960-03-05', paused: true }),
     ];
-    expect(planNotifications(people, birthdays, NOW)).toEqual([
+    expect(plan(people, birthdays)).toEqual([
       { at: new Date(2027, 2, 2, 9, 0), text: "It's Theo's birthday", url: '/tabs/people/theo' },
       { at: new Date(2028, 2, 1, 9, 0), text: "It's Nina's birthday", url: '/tabs/people/nina' },
     ]);
@@ -88,9 +98,9 @@ describe('planNotifications', () => {
 
   it('stays within the 64 notifications iOS keeps', () => {
     const people = Array.from({ length: 50 }, (_, index) =>
-      context(`Person ${String(index)}`, { birthday: '1990-06-01' })
+      person(`Person ${String(index)}`, { birthday: '1990-06-01' })
     );
     const daily = settings({ enabled: true, weekdays: [0, 1, 2, 3, 4, 5, 6] }, { enabled: true });
-    expect(planNotifications(people, daily, NOW).length).toBeLessThanOrEqual(64);
+    expect(plan(people, daily).length).toBeLessThanOrEqual(64);
   });
 });

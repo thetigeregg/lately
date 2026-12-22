@@ -7,10 +7,12 @@ import { DexieStorageEngine } from '../core/data/dexie-storage-engine';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import { newPersonDetails } from '../core/models/person';
 import { toDay, today } from '../core/utils/day.util';
+import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { LogDraftService } from '../journal/log-draft.service';
 import { PeopleService } from '../people/people.service';
 import { SettingsService } from '../settings/settings.service';
+import { encryptBackup } from './backup-crypto';
 import { BackupService } from './backup.service';
 
 const files = vi.hoisted(() => ({ save: vi.fn() }));
@@ -21,6 +23,7 @@ vi.mock(
 );
 
 const PASSWORD = 'correct horse battery';
+const snapshotDay = '2026-12-22T10:00:00.000Z';
 
 function inDays(days: number): string {
   const date = new Date();
@@ -32,6 +35,7 @@ describe('BackupService', () => {
   let backups: BackupService;
   let people: PeopleService;
   let journal: JournalService;
+  let groups: GroupsService;
   let settings: SettingsService;
 
   beforeEach(() => {
@@ -46,6 +50,7 @@ describe('BackupService', () => {
     backups = TestBed.inject(BackupService);
     people = TestBed.inject(PeopleService);
     journal = TestBed.inject(JournalService);
+    groups = TestBed.inject(GroupsService);
     settings = TestBed.inject(SettingsService);
   });
 
@@ -65,6 +70,14 @@ describe('BackupService', () => {
       { personIds: [nina.id], method: 'call', day: today(), catchUp: true, note: 'New job' },
       [{ personId: nina.id, kind: 'theirs', title: 'Interview', day: inDays(5) }]
     );
+    const theo = await people.add(newPersonDetails('Theo', 'keepInTouch'));
+    await groups.add({
+      name: 'Friends',
+      memberIds: [nina.id, theo.id],
+      rhythmDays: 7,
+      catchUpWith: 'everyone',
+      paused: false,
+    });
     await settings.update({ nudges: { maxPeople: 4 } });
     return nina.id;
   }
@@ -91,13 +104,18 @@ describe('BackupService', () => {
     });
 
     const opened = await backups.open(file, PASSWORD);
-    expect(opened.snapshot.people).toHaveLength(2);
+    expect(opened.snapshot.people).toHaveLength(3);
+    expect(groups.groups()).toEqual([]);
     expect(people.people().map(({ name }) => name)).toEqual(['Someone else']);
 
     await backups.restore(opened);
     // What's in storage, not just in memory.
-    await Promise.all([people.load(), journal.load(), settings.load(), backups.load()]);
-    expect(people.people().map(({ name }) => name)).toEqual(['Leo', 'Nina']);
+    await Promise.all(
+      [people, journal, groups, settings, backups].map((service) => service.load())
+    );
+    expect(groups.groups()).toMatchObject([{ name: 'Friends', catchUpWith: 'everyone' }]);
+    expect(groups.groupOf(ninaId)?.memberIds).toHaveLength(2);
+    expect(people.people().map(({ name }) => name)).toEqual(['Leo', 'Nina', 'Theo']);
     expect(people.find(ninaId)?.facts).toBe('Tea');
     expect(people.connectionsOf(ninaId)).toMatchObject([{ name: 'Leo', role: 'child' }]);
     expect(journal.history(ninaId)).toMatchObject([{ note: 'New job' }]);
@@ -105,6 +123,25 @@ describe('BackupService', () => {
     expect(settings.settings().nudges.maxPeople).toBe(4);
     expect(await TestBed.inject(LogDraftService).load()).toBeNull();
     expect(backups.lastBackup()).toBe(madeAt);
+  });
+
+  it('restores a backup made before there were groups', async () => {
+    await addNinaAndLeo();
+    const { snapshot } = await backups.open(await savedFile(), PASSWORD);
+    const old = {
+      ...snapshot,
+      groups: undefined,
+      people: snapshot.people.map((person) => ({ ...person, remindSeparately: undefined })),
+    };
+    const file = (await encryptBackup(JSON.stringify(old), PASSWORD, snapshotDay)).replace(
+      '"version":2',
+      '"version":1'
+    );
+    expect(file).toContain('"version":1');
+    await backups.restore(await backups.open(file, PASSWORD));
+    expect(people.people()).toHaveLength(3);
+    expect(people.people().every((person) => !person.remindSeparately)).toBe(true);
+    expect(groups.groups()).toEqual([]);
   });
 
   it('changes nothing when restoring fails', async () => {
@@ -115,7 +152,7 @@ describe('BackupService', () => {
     );
     await expect(backups.restore(opened)).rejects.toThrow('disk full');
     await Promise.all([people.load(), journal.load()]);
-    expect(people.people()).toHaveLength(2);
+    expect(people.people()).toHaveLength(3);
     expect(journal.history(people.search('Nina')[0].id)).toHaveLength(1);
   });
 

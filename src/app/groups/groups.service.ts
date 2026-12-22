@@ -1,0 +1,122 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import type { Group, GroupDetails } from '../core/models/group';
+import { latest } from '../core/utils/day.util';
+
+/** Groups, kept in memory like PeopleService. Writes reach storage first. */
+@Injectable({ providedIn: 'root' })
+export class GroupsService {
+  private readonly storage = inject(STORAGE_ENGINE);
+  private readonly allGroups = signal<readonly Group[]>([]);
+
+  readonly groups = computed(() =>
+    [...this.allGroups()].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    )
+  );
+
+  /** Must finish before the app shows people (main.ts). */
+  async load(): Promise<void> {
+    this.allGroups.set(await this.storage.listGroups());
+  }
+
+  /** When a group was last added or changed, or an empty string. */
+  lastChange(): string {
+    return latest(this.allGroups());
+  }
+
+  find(id: string): Group | undefined {
+    return this.allGroups().find((group) => group.id === id);
+  }
+
+  groupOf(personId: string): Group | undefined {
+    return this.allGroups().find((group) => group.memberIds.includes(personId));
+  }
+
+  async add(details: GroupDetails): Promise<Group> {
+    const now = new Date().toISOString();
+    const group: Group = {
+      ...this.checked(details),
+      id: crypto.randomUUID(),
+      snoozedUntil: null,
+      skippedOn: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.storage.putGroup(group);
+    this.allGroups.update((groups) => [...groups, group]);
+    return group;
+  }
+
+  async update(id: string, details: GroupDetails): Promise<void> {
+    await this.change(id, this.checked(details, id));
+  }
+
+  /** Snoozes or skips a group on Today. */
+  async setReminder(
+    id: string,
+    change: Partial<Pick<Group, 'snoozedUntil' | 'skippedOn'>>
+  ): Promise<void> {
+    await this.change(id, change);
+  }
+
+  /** Deletes the group only; its members and their history stay. */
+  async remove(id: string): Promise<void> {
+    await this.storage.deleteGroup(id);
+    this.allGroups.update((groups) => groups.filter((group) => group.id !== id));
+  }
+
+  /**
+   * Part of deleting a person or making them context only: call inside that
+   * transaction, then `forgetPerson` once it commits. A group nobody is left
+   * in goes too.
+   */
+  async removePersonFromStorage(personId: string): Promise<void> {
+    const group = this.groupOf(personId);
+    if (!group) {
+      return;
+    }
+    const remaining = withoutPerson(group, personId);
+    await (remaining.memberIds.length > 0
+      ? this.storage.putGroup(remaining)
+      : this.storage.deleteGroup(group.id));
+  }
+
+  forgetPerson(personId: string): void {
+    this.allGroups.update((groups) =>
+      groups
+        .map((group) => withoutPerson(group, personId))
+        .filter((group) => group.memberIds.length > 0)
+    );
+  }
+
+  private async change(id: string, change: Partial<Group>): Promise<void> {
+    const existing = this.find(id);
+    if (!existing) {
+      throw new Error('This group no longer exists.');
+    }
+    const group = { ...existing, ...change, updatedAt: new Date().toISOString() };
+    await this.storage.putGroup(group);
+    this.allGroups.update((groups) => groups.map((other) => (other.id === id ? group : other)));
+  }
+
+  private checked(details: GroupDetails, id?: string): GroupDetails {
+    const name = details.name.trim();
+    if (!name) {
+      throw new Error('A group needs a name.');
+    }
+    if (details.memberIds.length < 2) {
+      throw new Error('A group needs at least two people.');
+    }
+    if (details.memberIds.some((member) => (this.groupOf(member)?.id ?? id) !== id)) {
+      throw new Error('Someone here is already in another group.');
+    }
+    return { ...details, name };
+  }
+}
+
+function withoutPerson(group: Group, personId: string): Group {
+  return group.memberIds.includes(personId)
+    ? { ...group, memberIds: group.memberIds.filter((id) => id !== personId) }
+    : group;
+}

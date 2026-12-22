@@ -1,10 +1,11 @@
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AlertController, NavController } from '@ionic/angular';
+import { ActionSheetController, AlertController, NavController } from '@ionic/angular';
 import { vi } from 'vitest';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { ME_ID } from '../core/models/relationship';
 import { today } from '../core/utils/day.util';
+import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { ConnectPage } from './connect/connect.page';
 import { PeopleDialogsService } from './people-dialogs.service';
@@ -17,6 +18,8 @@ import { STORAGE_ENGINE } from '../core/data/storage-engine';
 const nav = { navigateBack: vi.fn(), navigateRoot: vi.fn() };
 const storage = {
   listPeople: () => Promise.resolve([]),
+  putGroup: () => Promise.resolve(),
+  deleteGroup: () => Promise.resolve(),
   listRelationships: () => Promise.resolve([]),
   putPerson: vi.fn(() => Promise.resolve()),
   putInteraction: () => Promise.resolve(),
@@ -57,6 +60,7 @@ describe('people pages', () => {
         { provide: STORAGE_ENGINE, useValue: storage },
         { provide: NavController, useValue: nav },
         { provide: AlertController, useValue: alerts },
+        { provide: ActionSheetController, useValue: {} },
       ],
     });
     // Without their templates, which need a real browser.
@@ -150,14 +154,13 @@ describe('people pages', () => {
 
   it('form saves a custom rhythm, and needs a whole number of days', async () => {
     const page = open(PersonFormPage, sam.id);
-    page.rhythm.set(page.customRhythm);
-    page.customDays.set(null);
+    page.rhythmDays.set(null);
     expect(page.canSave()).toBe(false);
-    page.customDays.set(45);
+    page.rhythmDays.set(45);
     page.paused.set(true);
     await page.save();
     expect(people.find(sam.id)).toMatchObject({ rhythmDays: 45, paused: true });
-    expect(open(PersonFormPage, sam.id).customDays()).toBe(45);
+    expect(open(PersonFormPage, sam.id).rhythmDays()).toBe(45);
     expect(open(PersonPage, sam.id).details()[0].value).toBe('Every 45 days (reminders paused)');
   });
 
@@ -185,6 +188,27 @@ describe('people pages', () => {
     expect(page.estimates()[0].day).toBe('2020-01-01');
     await page.save();
     expect(people.find(sam.id)?.estimatedCatchUp).toBe('2020-01-01');
+  });
+
+  it('form and page explain what being in a group changes', async () => {
+    const nina = await people.add(newPersonDetails('Nina', 'keepInTouch'));
+    await TestBed.inject(GroupsService).add({
+      name: 'Us',
+      memberIds: [sam.id, nina.id],
+      rhythmDays: 7,
+      catchUpWith: 'anyone',
+      paused: false,
+    });
+    expect(open(PersonPage, sam.id).details()[0].value).toBe('With Us');
+    const form = open(PersonFormPage, sam.id);
+    expect(form.usesOwnRhythm()).toBe(false);
+    expect(form.note()).toContain("You'll see Us on Today");
+    form.remindSeparately.set(true);
+    expect(form.usesOwnRhythm()).toBe(true);
+    await form.save();
+    expect(open(PersonPage, sam.id).details()[0].value).toBe('With Us and Monthly');
+    form.keepInTouch.set(false);
+    expect(form.note()).toContain('takes them out of Us');
   });
 
   it('form deletes a person when confirmed', async () => {

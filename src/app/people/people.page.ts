@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  ActionSheetController,
   IonButton,
   IonButtons,
   IonContent,
@@ -11,16 +12,21 @@ import {
   IonItem,
   IonLabel,
   IonList,
+  IonListHeader,
   IonRouterLink,
   IonSearchbar,
   IonTitle,
   IonToolbar,
+  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add, create } from 'ionicons/icons';
+import type { Group } from '../core/models/group';
 import type { Person } from '../core/models/person';
 import { relativeDay, today } from '../core/utils/day.util';
-import { describeLastCaughtUp, lastCaughtUp } from '../journal/last-caught-up';
+import { searchable } from '../core/utils/text.util';
+import { GroupsService } from '../groups/groups.service';
+import { describeLastCaughtUp } from '../journal/last-caught-up';
 import { JournalService } from '../journal/journal.service';
 import { PeopleService } from './people.service';
 
@@ -40,6 +46,7 @@ import { PeopleService } from './people.service';
     IonItem,
     IonLabel,
     IonList,
+    IonListHeader,
     IonRouterLink,
     IonSearchbar,
     IonTitle,
@@ -49,12 +56,18 @@ import { PeopleService } from './people.service';
 })
 export class PeoplePage {
   private readonly people = inject(PeopleService);
+  private readonly groups = inject(GroupsService);
   private readonly journal = inject(JournalService);
+  private readonly actionSheets = inject(ActionSheetController);
+  private readonly nav = inject(NavController);
 
   readonly query = signal('');
   readonly searching = computed(() => this.query().trim().length > 0);
   readonly shown = computed(() =>
     this.searching() ? this.people.search(this.query()) : this.people.keepInTouch()
+  );
+  readonly shownGroups = computed(() =>
+    this.groups.groups().filter(({ name }) => searchable(name).includes(searchable(this.query())))
   );
   readonly contextCount = computed(
     () => this.people.people().length - this.people.keepInTouch().length
@@ -62,7 +75,7 @@ export class PeoplePage {
 
   /** When you last caught up, and the next dated thing in their life. */
   summaryOf(person: Person): { last: string; next: string } {
-    const last = lastCaughtUp(person, this.journal.lastCatchUp(person.id));
+    const last = this.people.lastCaughtUpWith(person);
     const next = this.journal
       .openThreads(person.id)
       .find((thread) => thread.day && thread.day >= today());
@@ -70,6 +83,31 @@ export class PeoplePage {
       last: last || person.kind === 'keepInTouch' ? describeLastCaughtUp(last) : '',
       next: next?.day ? `${next.title}, ${relativeDay(next.day)}` : '',
     };
+  }
+
+  describeGroup(group: Group): { members: string; last: string } {
+    const { last, waitingFor } = this.people.lastCaughtUpWithGroup(group);
+    return {
+      members: this.people
+        .membersOf(group)
+        .map(({ name }) => name)
+        .join(', '),
+      last: describeLastCaughtUp(last, undefined, waitingFor),
+    };
+  }
+
+  async add(): Promise<void> {
+    const open = (path: string) => (): void => {
+      void this.nav.navigateForward(path);
+    };
+    const sheet = await this.actionSheets.create({
+      buttons: [
+        { text: 'New person', handler: open('/tabs/people/new') },
+        { text: 'New group', handler: open('/tabs/people/group/new') },
+        { text: 'Cancel', role: 'cancel' },
+      ],
+    });
+    await sheet.present();
   }
 
   constructor() {

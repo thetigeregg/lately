@@ -33,13 +33,13 @@ import { addIcons } from 'ionicons';
 import { create } from 'ionicons/icons';
 import { BackupService } from '../backup/backup.service';
 import type { Thread } from '../core/models/journal';
-import type { Person } from '../core/models/person';
 import { daysBetween, relativeDay, toDay, today } from '../core/utils/day.util';
+import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
 import { PeopleService } from '../people/people.service';
 import { SettingsService } from '../settings/settings.service';
-import { COMING_UP_DAYS, nextBirthday, suggestPeople } from './today-planner';
+import { COMING_UP_DAYS, nextBirthday, suggestPeople, type Suggestion } from './today-planner';
 
 /** Who to reach out to and why, what's coming up, and what I promised. */
 @Component({
@@ -70,6 +70,7 @@ import { COMING_UP_DAYS, nextBirthday, suggestPeople } from './today-planner';
 })
 export class TodayPage {
   private readonly people = inject(PeopleService);
+  private readonly groups = inject(GroupsService);
   private readonly journal = inject(JournalService);
   private readonly settings = inject(SettingsService);
   private readonly dialogs = inject(PeopleDialogsService);
@@ -150,16 +151,25 @@ export class TodayPage {
     this.day.set(today());
   }
 
-  async notNow(person: Person): Promise<void> {
+  linkTo({ kind, target }: Suggestion): string[] {
+    return kind === 'group' ? ['/tabs/people/group', target.id] : ['/tabs/people', target.id];
+  }
+
+  logParams({ kind, target }: Suggestion): Record<string, string> {
+    return { [kind]: target.id };
+  }
+
+  async notNow({ kind, target }: Suggestion): Promise<void> {
+    const service = kind === 'group' ? this.groups : this.people;
     const snooze = (days: number) => (): void => {
       const until = new Date();
       until.setDate(until.getDate() + days);
       void this.dialogs.attempt(() =>
-        this.people.setReminder(person.id, { snoozedUntil: toDay(until) })
+        service.setReminder(target.id, { snoozedUntil: toDay(until) })
       );
     };
     const sheet = await this.actionSheets.create({
-      header: person.name,
+      header: target.name,
       buttons: [
         { text: 'Remind me tomorrow', handler: snooze(1) },
         { text: 'Remind me in 3 days', handler: snooze(3) },
@@ -167,9 +177,7 @@ export class TodayPage {
         {
           text: 'Skip this time',
           handler: () => {
-            void this.dialogs.attempt(() =>
-              this.people.setReminder(person.id, { skippedOn: today() })
-            );
+            void this.dialogs.attempt(() => service.setReminder(target.id, { skippedOn: today() }));
           },
         },
         { text: 'Cancel', role: 'cancel' },

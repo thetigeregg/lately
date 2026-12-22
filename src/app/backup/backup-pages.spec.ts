@@ -26,7 +26,14 @@ const dialogs = {
 };
 const opened: OpenedBackup = {
   createdAt: '2026-12-22T10:00:00.000Z',
-  snapshot: { settings: null, people: [], relationships: [], threads: [], interactions: [] },
+  snapshot: {
+    settings: null,
+    people: [],
+    relationships: [],
+    groups: [],
+    threads: [],
+    interactions: [],
+  },
 };
 
 describe('backup pages', () => {

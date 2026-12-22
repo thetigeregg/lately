@@ -25,6 +25,11 @@
     </div>
     <p class="list-note">
       {{ lastCaughtUp() }}
+      @if (group(); as group) {
+        <br />
+        In
+        <a class="person-link" [routerLink]="['/tabs/people/group', group.id]">{{ group.name }}</a>
+      }
     </p>
 
     <ion-list>

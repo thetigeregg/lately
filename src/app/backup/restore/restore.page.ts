@@ -64,6 +64,9 @@ export class RestorePage {
     return snapshot
       ? [
           { label: 'People', value: snapshot.people.length },
+          ...(snapshot.groups.length > 0
+            ? [{ label: 'Groups', value: snapshot.groups.length }]
+            : []),
           { label: 'Logged contacts', value: snapshot.interactions.length },
           { label: 'Things going on and promises', value: snapshot.threads.length },
         ]

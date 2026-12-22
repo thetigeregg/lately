@@ -34,6 +34,7 @@ import {
 import type { InteractionDetails, ThreadDetails } from '../../core/models/journal';
 import type { ContactMethod } from '../../core/models/person';
 import { today } from '../../core/utils/day.util';
+import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
 import { PeopleService } from '../../people/people.service';
 import { JournalService } from '../journal.service';
@@ -71,6 +72,7 @@ const DRAFT_DELAY_MS = 400;
 })
 export class LogPage implements OnInit {
   private readonly peopleService = inject(PeopleService);
+  private readonly groups = inject(GroupsService);
   private readonly journal = inject(JournalService);
   private readonly drafts = inject(LogDraftService);
   private readonly dialogs = inject(PeopleDialogsService);
@@ -79,6 +81,8 @@ export class LogPage implements OnInit {
   readonly interactionId = input<string>();
   /** Who to start with, from `?person=`. */
   readonly person = input<string>();
+  /** Starts with everyone in it, from `?group=`. */
+  readonly group = input<string>();
 
   readonly today = today();
   /** People to keep in touch with first, since they're who you usually log. */
@@ -237,15 +241,21 @@ export class LogPage implements OnInit {
 
   private async leave(): Promise<void> {
     const ids = this.personIds();
+    const group = this.groups.find(this.group() ?? '');
+    if (group?.memberIds.some((id) => ids.includes(id))) {
+      await this.nav.navigateBack(['/tabs/people/group', group.id]);
+      return;
+    }
     const from = this.person();
     await this.nav.navigateBack(['/tabs/people', from && ids.includes(from) ? from : ids[0]]);
   }
 
   private startOver(): void {
     const person = this.person();
+    const group = this.groups.find(this.group() ?? '');
     this.show(
       {
-        personIds: person && this.peopleService.find(person) ? [person] : [],
+        personIds: group?.memberIds ?? (person && this.peopleService.find(person) ? [person] : []),
         method: 'call',
         day: this.today,
         catchUp: true,

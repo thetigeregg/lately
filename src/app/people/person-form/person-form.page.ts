@@ -16,7 +16,9 @@ import {
   IonHeader,
   IonInput,
   IonItem,
+  IonLabel,
   IonList,
+  IonNote,
   IonSelect,
   IonSelectOption,
   IonTextarea,
@@ -25,20 +27,16 @@ import {
   IonToolbar,
   NavController,
 } from '@ionic/angular';
-import {
-  RHYTHMS,
-  newPersonDetails,
-  type ContactMethod,
-  type PersonDetails,
-} from '../../core/models/person';
+import { newPersonDetails, type ContactMethod, type PersonDetails } from '../../core/models/person';
 import { relativeDay, toDay } from '../../core/utils/day.util';
+import { GroupsService } from '../../groups/groups.service';
 import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
+import { RhythmFieldComponent } from '../rhythm-field/rhythm-field.component';
 
 /** A leap year, so February 29 can be entered without knowing the year. */
 const PLACEHOLDER_YEAR = '2000';
-const CUSTOM_RHYTHM = 0;
 const DEFAULT_RHYTHM = newPersonDetails('', 'keepInTouch').rhythmDays;
 
 /** Adds a person, or edits the one in the route's `id`. */
@@ -55,17 +53,21 @@ const DEFAULT_RHYTHM = newPersonDetails('', 'keepInTouch').rhythmDays;
     IonHeader,
     IonInput,
     IonItem,
+    IonLabel,
     IonList,
+    IonNote,
     IonSelect,
     IonSelectOption,
     IonTextarea,
     IonTitle,
     IonToggle,
     IonToolbar,
+    RhythmFieldComponent,
   ],
 })
 export class PersonFormPage implements OnInit {
   private readonly people = inject(PeopleService);
+  private readonly groups = inject(GroupsService);
   private readonly journal = inject(JournalService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
@@ -78,11 +80,27 @@ export class PersonFormPage implements OnInit {
 
   readonly name = signal('');
   readonly keepInTouch = signal(true);
-  readonly rhythms = RHYTHMS;
-  readonly customRhythm = CUSTOM_RHYTHM;
-  /** Days between catch-ups, or `CUSTOM_RHYTHM` to use `customDays`. */
-  readonly rhythm = signal(DEFAULT_RHYTHM);
-  readonly customDays = signal<number | null>(14);
+  /** Null while a custom rhythm isn't a whole number of days. */
+  readonly rhythmDays = signal<number | null>(DEFAULT_RHYTHM);
+  readonly group = computed(() => this.groups.groupOf(this.id() ?? ''));
+  readonly remindSeparately = signal(false);
+  /** Their own rhythm doesn't matter while the group's is used. */
+  readonly usesOwnRhythm = computed(() => !this.group() || this.remindSeparately());
+  readonly note = computed(() => {
+    const group = this.group()?.name;
+    if (!this.keepInTouch()) {
+      const leaving = group ? ` Saving takes them out of ${group}.` : '';
+      return `Context only: they matter to someone else's story, and you won't be nudged.${leaving}`;
+    }
+    if (this.paused()) {
+      return group
+        ? `No birthday reminder or suggestions of their own until you turn this off. ${group} is still suggested.`
+        : 'No suggestions or reminders, including their birthday, until you turn this off.';
+    }
+    return group && !this.remindSeparately()
+      ? `You'll see ${group} on Today when it's time to catch up.`
+      : "You'll see them on Today when it's time to catch up.";
+  });
   /** Asked only until there's a logged catch-up to go by. */
   readonly hasLogged = computed(() => this.journal.lastCatchUp(this.id() ?? '') !== undefined);
   readonly estimatedCatchUp = signal<string | null>(null);
@@ -110,11 +128,6 @@ export class PersonFormPage implements OnInit {
   readonly canSave = computed(
     () => this.name().trim().length > 0 && this.rhythmDays() !== null && !this.saving()
   );
-  /** Null while a custom rhythm isn't a whole number of days. */
-  private readonly rhythmDays = computed(() => {
-    const days = this.rhythm() === CUSTOM_RHYTHM ? Number(this.customDays()) : this.rhythm();
-    return Number.isInteger(days) && days >= 1 ? days : null;
-  });
 
   ngOnInit(): void {
     const id = this.id();
@@ -124,10 +137,8 @@ export class PersonFormPage implements OnInit {
     }
     this.name.set(person.name);
     this.keepInTouch.set(person.kind === 'keepInTouch');
-    const { rhythmDays } = person;
-    const isPreset = RHYTHMS.some(({ days }) => days === rhythmDays);
-    this.rhythm.set(isPreset ? rhythmDays : CUSTOM_RHYTHM);
-    this.customDays.set(isPreset ? 14 : rhythmDays);
+    this.rhythmDays.set(person.rhythmDays);
+    this.remindSeparately.set(person.remindSeparately);
     this.estimatedCatchUp.set(person.estimatedCatchUp);
     this.paused.set(person.paused);
     this.facts.set(person.facts);
@@ -180,6 +191,7 @@ export class PersonFormPage implements OnInit {
       rhythmDays: this.rhythmDays() ?? DEFAULT_RHYTHM,
       estimatedCatchUp: this.estimatedCatchUp(),
       paused: this.paused(),
+      remindSeparately: this.remindSeparately(),
       facts: this.facts().trim(),
       birthday: birthday ? (this.yearUnknown() ? `--${birthday.slice(5)}` : birthday) : null,
       location: this.location().trim(),

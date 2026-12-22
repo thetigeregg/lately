@@ -14,7 +14,8 @@ interface BackupFile {
 }
 
 const FORMAT = 'lately-backup';
-const VERSION = 1;
+/** 2 added groups, which an older app would lose. */
+const VERSION = 2;
 /** Makes guessing passwords slow (OWASP's figure for PBKDF2 with SHA-256). */
 const ITERATIONS = 600_000;
 /** Refuses a tampered file that would keep the phone busy for minutes. */

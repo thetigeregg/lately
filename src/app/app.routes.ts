@@ -28,6 +28,20 @@ export const routes: Routes = [
         loadComponent: () => import('./journal/log/log.page').then((m) => m.LogPage),
       },
       {
+        path: 'people/group/new',
+        loadComponent: () =>
+          import('./groups/group-form/group-form.page').then((m) => m.GroupFormPage),
+      },
+      {
+        path: 'people/group/:groupId',
+        loadComponent: () => import('./groups/group/group.page').then((m) => m.GroupPage),
+      },
+      {
+        path: 'people/group/:groupId/edit',
+        loadComponent: () =>
+          import('./groups/group-form/group-form.page').then((m) => m.GroupFormPage),
+      },
+      {
         path: 'people/thread/:threadId',
         loadComponent: () => import('./journal/thread/thread.page').then((m) => m.ThreadPage),
       },

@@ -1,6 +1,7 @@
+import type { Person } from '../core/models/person';
 import type { UserSettings } from '../core/models/settings';
 import { toDay } from '../core/utils/day.util';
-import { nextBirthday, suggestPeople, type PersonContext } from '../today/today-planner';
+import { nextBirthday, suggestPeople, type ReminderContext } from '../today/today-planner';
 
 /** How far ahead catch-up reminders are planned. Opening the app plans further. */
 const PLAN_DAYS = 28;
@@ -21,19 +22,20 @@ export interface PlannedNotification {
  * due. Only names are included, because they show on the lock screen.
  */
 export function planNotifications(
-  contexts: readonly PersonContext[],
+  contexts: readonly ReminderContext[],
+  people: readonly Person[],
   settings: UserSettings,
   now: Date
 ): PlannedNotification[] {
   const earliest = new Date(now.getTime() + MIN_LEAD_MS);
   return [
     ...planNudges(contexts, settings.nudges, earliest),
-    ...planBirthdays(contexts, settings.birthdays, earliest),
+    ...planBirthdays(people, settings.birthdays, earliest),
   ];
 }
 
 function planNudges(
-  contexts: readonly PersonContext[],
+  contexts: readonly ReminderContext[],
   { enabled, weekdays, time, maxPeople }: UserSettings['nudges'],
   earliest: Date
 ): PlannedNotification[] {
@@ -53,7 +55,7 @@ function planNudges(
     }
     const names = suggestPeople(contexts, toDay(at))
       .slice(0, maxPeople)
-      .map(({ person }) => person.name);
+      .map(({ target }) => target.name);
     if (names.length > 0) {
       planned.push({ at, text: `Time to catch up with ${listNames(names)}`, url: '/tabs/today' });
     }
@@ -62,7 +64,7 @@ function planNudges(
 }
 
 function planBirthdays(
-  contexts: readonly PersonContext[],
+  people: readonly Person[],
   { enabled, time }: UserSettings['birthdays'],
   earliest: Date
 ): PlannedNotification[] {
@@ -71,8 +73,8 @@ function planBirthdays(
   }
   // Today's birthdays are next year's once the time has passed.
   const from = atTime(earliest, atTime(earliest, 0, time) < earliest ? 1 : 0, time);
-  return contexts
-    .flatMap(({ person }) => {
+  return people
+    .flatMap((person) => {
       if (!person.birthday || person.paused || person.kind !== 'keepInTouch') {
         return [];
       }

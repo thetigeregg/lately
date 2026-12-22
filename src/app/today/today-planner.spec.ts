@@ -1,6 +1,7 @@
 import type { Interaction, Thread } from '../core/models/journal';
+import { lastCaughtUp } from '../journal/last-caught-up';
 import { newPersonDetails, type Person } from '../core/models/person';
-import { nextBirthday, suggestPeople, type NewsItem, type PersonContext } from './today-planner';
+import { nextBirthday, suggestPeople, type NewsItem, type ReminderContext } from './today-planner';
 
 const DAY = '2027-06-15';
 
@@ -9,7 +10,7 @@ function context(
   lastDay: string | null,
   overrides: Partial<Person> = {},
   news: NewsItem[] = []
-): PersonContext {
+): ReminderContext {
   const person: Person = {
     ...newPersonDetails(name, 'keepInTouch'),
     id: name,
@@ -19,15 +20,22 @@ function context(
     updatedAt: '',
     ...overrides,
   };
-  return { person, lastCatchUp: lastDay ? ({ day: lastDay } as Interaction) : undefined, news };
+  const logged = lastDay ? ({ day: lastDay } as Interaction) : undefined;
+  return {
+    kind: 'person',
+    target: person,
+    last: lastCaughtUp(person, logged),
+    waitingFor: '',
+    news,
+  };
 }
 
 function news(title: string, day: string | null, about = ''): NewsItem {
   return { thread: { title, day } as Thread, about };
 }
 
-function names(...contexts: PersonContext[]): string[] {
-  return suggestPeople(contexts, DAY).map(({ person }) => person.name);
+function names(...contexts: ReminderContext[]): string[] {
+  return suggestPeople(contexts, DAY).map(({ target }) => target.name);
 }
 
 describe('suggestPeople', () => {
@@ -58,11 +66,10 @@ describe('suggestPeople', () => {
     ).toEqual(['News', 'Very', 'Slightly', 'Never']);
   });
 
-  it('leaves out context, paused, and snoozed people until their day', () => {
+  it('leaves out paused and snoozed people until their day', () => {
     const last = '2027-01-01';
     expect(
       names(
-        context('Context', last, { kind: 'context' }),
         context('Paused', last, { paused: true }),
         context('Snoozed', last, { snoozedUntil: '2027-06-16' }),
         context('Back', last, { snoozedUntil: DAY })
@@ -98,6 +105,10 @@ describe('suggestPeople', () => {
     ]);
     expect(suggestPeople([context('B', null)], DAY)[0].reasons).toEqual([
       'No catch-ups logged yet',
+    ]);
+    const waiting = { ...context('Parents', '2027-01-15'), waitingFor: 'Dad' };
+    expect(suggestPeople([waiting], DAY)[0].reasons).toEqual([
+      expect.stringMatching(/^Last caught up with Dad .* ago$/),
     ]);
   });
 });

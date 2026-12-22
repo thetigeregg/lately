@@ -1,10 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
+import type { Group } from '../core/models/group';
 import type { Interaction, Thread } from '../core/models/journal';
 import type { Person } from '../core/models/person';
 import type { Relationship } from '../core/models/relationship';
 import type { UserSettings } from '../core/models/settings';
 import { daysBetween, toDay, today } from '../core/utils/day.util';
+import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { LogDraftService } from '../journal/log-draft.service';
 import { PeopleService } from '../people/people.service';
@@ -18,11 +20,22 @@ const REMIND_AFTER_DAYS = 30;
 /** Sooner for the first one, since everything would be lost. */
 const REMIND_FIRST_AFTER_DAYS = 7;
 
+const SNAPSHOT_SCOPES = [
+  'settings',
+  'people',
+  'relationships',
+  'personGroups',
+  'threads',
+  'interactions',
+] as const;
+
 /** Everything in the app except an unfinished log entry. */
 interface Snapshot {
   settings: UserSettings | null;
   people: Person[];
   relationships: Relationship[];
+  /** Empty for backups made before there were groups. */
+  groups: Group[];
   threads: Thread[];
   interactions: Interaction[];
 }
@@ -39,6 +52,7 @@ export class BackupService {
   private readonly storage = inject(STORAGE_ENGINE);
   private readonly people = inject(PeopleService);
   private readonly journal = inject(JournalService);
+  private readonly groups = inject(GroupsService);
   private readonly settings = inject(SettingsService);
   private readonly draft = inject(LogDraftService);
 
@@ -50,7 +64,9 @@ export class BackupService {
     const last = this.lastBackup();
     const people = this.people.people();
     if (last) {
-      const changed = [this.people.lastChange(), this.journal.lastChange()];
+      const changed = [this.people, this.groups, this.journal].map((service) =>
+        service.lastChange()
+      );
       return changed.some((at) => at > last) ? last : null;
     }
     return people.map(({ createdAt }) => createdAt).sort()[0] ?? null;
@@ -73,11 +89,12 @@ export class BackupService {
     const createdAt = new Date().toISOString();
     // One transaction, so the parts belong together.
     const snapshot = await this.storage.runInTransaction(
-      ['settings', 'people', 'relationships', 'threads', 'interactions'],
+      SNAPSHOT_SCOPES,
       async (): Promise<Snapshot> => ({
         settings: (await this.storage.getSettings()) ?? null,
         people: await this.storage.listPeople(),
         relationships: await this.storage.listRelationships(),
+        groups: await this.storage.listGroups(),
         threads: await this.storage.listThreads(),
         interactions: await this.storage.listInteractions(),
       })
@@ -95,49 +112,57 @@ export class BackupService {
   async open(file: string, password: string): Promise<OpenedBackup> {
     const { content, createdAt } = await decryptBackup(file, password);
     const snapshot = JSON.parse(content) as Partial<Snapshot>;
-    const { people, relationships, threads, interactions } = snapshot;
-    if (![people, relationships, threads, interactions].every(Array.isArray)) {
+    const { people, relationships, groups = [], threads, interactions } = snapshot;
+    if (![people, relationships, groups, threads, interactions].every(Array.isArray)) {
       throw new BackupError('This backup file is damaged.');
     }
-    return { createdAt, snapshot: snapshot as Snapshot };
+    return { createdAt, snapshot: { ...(snapshot as Snapshot), groups } };
   }
 
   /** Replaces everything in the app. If it fails, nothing changes. */
   async restore({ createdAt, snapshot }: OpenedBackup): Promise<void> {
     const { storage } = this;
-    await storage.runInTransaction(
-      ['settings', 'people', 'relationships', 'threads', 'interactions'],
-      async () => {
-        for (const { id } of await storage.listPeople()) {
-          await storage.deletePerson(id);
-        }
-        for (const { id } of await storage.listRelationships()) {
-          await storage.deleteRelationship(id);
-        }
-        for (const { id } of await storage.listThreads()) {
-          await storage.deleteThread(id);
-        }
-        for (const { id } of await storage.listInteractions()) {
-          await storage.deleteInteraction(id);
-        }
-        for (const person of snapshot.people) {
-          await storage.putPerson(person);
-        }
-        for (const relationship of snapshot.relationships) {
-          await storage.putRelationship(relationship);
-        }
-        for (const thread of snapshot.threads) {
-          await storage.putThread(thread);
-        }
-        for (const interaction of snapshot.interactions) {
-          await storage.putInteraction(interaction);
-        }
-        if (snapshot.settings) {
-          await storage.putSettings(snapshot.settings);
-        }
+    await storage.runInTransaction(SNAPSHOT_SCOPES, async () => {
+      for (const { id } of await storage.listPeople()) {
+        await storage.deletePerson(id);
       }
-    );
-    await Promise.all([this.journal.load(), this.people.load(), this.settings.load()]);
+      for (const { id } of await storage.listRelationships()) {
+        await storage.deleteRelationship(id);
+      }
+      for (const { id } of await storage.listGroups()) {
+        await storage.deleteGroup(id);
+      }
+      for (const { id } of await storage.listThreads()) {
+        await storage.deleteThread(id);
+      }
+      for (const { id } of await storage.listInteractions()) {
+        await storage.deleteInteraction(id);
+      }
+      for (const person of snapshot.people) {
+        await storage.putPerson(person);
+      }
+      for (const relationship of snapshot.relationships) {
+        await storage.putRelationship(relationship);
+      }
+      for (const group of snapshot.groups) {
+        await storage.putGroup(group);
+      }
+      for (const thread of snapshot.threads) {
+        await storage.putThread(thread);
+      }
+      for (const interaction of snapshot.interactions) {
+        await storage.putInteraction(interaction);
+      }
+      if (snapshot.settings) {
+        await storage.putSettings(snapshot.settings);
+      }
+    });
+    await Promise.all([
+      this.journal.load(),
+      this.people.load(),
+      this.groups.load(),
+      this.settings.load(),
+    ]);
     // It may mention people who are gone now.
     await this.draft.clear();
     await this.setLastBackup(createdAt);

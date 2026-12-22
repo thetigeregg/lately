@@ -20,8 +20,10 @@ export function lastCaughtUp(
   return logged ? { day: logged.day, estimated: false } : null;
 }
 
-export function describeLastCaughtUp(last: LastCaughtUp | null, day?: string): string {
+/** `who` names one member when a group is waiting for them. */
+export function describeLastCaughtUp(last: LastCaughtUp | null, day?: string, who = ''): string {
+  const withWho = who ? `with ${who} ` : '';
   return last
-    ? `Last caught up ${last.estimated ? 'about ' : ''}${relativeDay(last.day, day)}`
-    : 'No catch-ups logged yet';
+    ? `Last caught up ${withWho}${last.estimated ? 'about ' : ''}${relativeDay(last.day, day)}`
+    : `No catch-ups ${withWho}logged yet`;
 }

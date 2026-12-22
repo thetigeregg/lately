@@ -19,25 +19,17 @@
       <ion-toggle [(ngModel)]="keepInTouch">Keep in touch</ion-toggle>
     </ion-item>
     @if (keepInTouch()) {
-      <ion-item>
-        <ion-select label="How often" [(ngModel)]="rhythm">
-          @for (option of rhythms; track option.days) {
-            <ion-select-option [value]="option.days">{{ option.label }}</ion-select-option>
-          }
-          <ion-select-option [value]="customRhythm">Custom</ion-select-option>
-        </ion-select>
-      </ion-item>
-      @if (rhythm() === customRhythm) {
+      @if (group(); as group) {
         <ion-item>
-          <ion-input
-            label="Days between catch-ups"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            class="ion-text-right"
-            [(ngModel)]="customDays"
-          />
+          <ion-label>Group</ion-label>
+          <ion-note slot="end">{{ group.name }}</ion-note>
         </ion-item>
+        <ion-item>
+          <ion-toggle [(ngModel)]="remindSeparately">Also remind me separately</ion-toggle>
+        </ion-item>
+      }
+      @if (usesOwnRhythm()) {
+        <app-rhythm-field [(days)]="rhythmDays" />
       }
       @if (!hasLogged()) {
         <ion-item>
@@ -53,15 +45,7 @@
       </ion-item>
     }
   </ion-list>
-  <p class="list-note">
-    {{
-      keepInTouch()
-        ? paused()
-          ? 'No suggestions or reminders, including their birthday, until you turn this off.'
-          : "You'll see them on Today when it's time to catch up."
-        : "Context only: they matter to someone else's story, and you won't be nudged."
-    }}
-  </p>
+  <p class="list-note">{{ note() }}</p>
 
   <ion-list>
     <ion-item>

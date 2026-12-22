@@ -24,12 +24,12 @@
 
   @if (hasPeople()) {
     <ion-list-header><ion-label>Reach out</ion-label></ion-list-header>
-    @for (suggestion of shown(); track suggestion.person.id) {
+    @for (suggestion of shown(); track suggestion.target.id) {
       <ion-card>
         <ion-card-header>
           <ion-card-title>
-            <a class="person-link" [routerLink]="['/tabs/people', suggestion.person.id]">
-              {{ suggestion.person.name }}
+            <a class="person-link" [routerLink]="linkTo(suggestion)">
+              {{ suggestion.target.name }}
             </a>
           </ion-card-title>
         </ion-card-header>
@@ -38,16 +38,13 @@
             <p>{{ reason }}</p>
           }
           <div class="card-actions">
-            <ion-button
-              routerLink="/tabs/people/log"
-              [queryParams]="{ person: suggestion.person.id }"
-            >
+            <ion-button routerLink="/tabs/people/log" [queryParams]="logParams(suggestion)">
               Log contact
             </ion-button>
             <ion-button
               fill="clear"
-              [attr.aria-label]="'Not now for ' + suggestion.person.name"
-              (click)="notNow(suggestion.person)"
+              [attr.aria-label]="'Not now for ' + suggestion.target.name"
+              (click)="notNow(suggestion)"
             >
               Not now
             </ion-button>

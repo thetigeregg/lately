@@ -1,0 +1,62 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/people" text="People"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ group()?.name }}</ion-title>
+    @if (group()) {
+      <ion-buttons slot="end">
+        <ion-button [routerLink]="['/tabs/people/group', groupId(), 'edit']">Edit</ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (group()) {
+    <div class="contact-actions">
+      <ion-button routerLink="/tabs/people/log" [queryParams]="{ group: groupId() }">
+        Log contact
+      </ion-button>
+    </div>
+    <p class="list-note">
+      {{ summary().last }}
+      <br />
+      {{ summary().rhythm }}
+    </p>
+
+    <ion-list>
+      <ion-list-header><ion-label>People</ion-label></ion-list-header>
+      @for (member of members(); track member.person.id) {
+        <ion-item [routerLink]="['/tabs/people', member.person.id]" [detail]="true">
+          <ion-label>
+            {{ member.person.name }}
+            <p>{{ member.last }}</p>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (news().length > 0) {
+      <ion-list>
+        <ion-list-header><ion-label>Going on</ion-label></ion-list-header>
+        @for (item of news(); track item.thread.id) {
+          <ion-item [routerLink]="['/tabs/people/thread', item.thread.id]" [detail]="true">
+            <ion-label class="ion-text-wrap">
+              {{ item.thread.title }}
+              <p>{{ item.about }}</p>
+              @if (item.thread.day) {
+                <p>{{ formatDay(item.thread.day) }}, {{ relativeDay(item.thread.day) }}</p>
+              }
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+    }
+  } @else {
+    <div class="empty-state">
+      <h2>Not found</h2>
+      <p>This group may have been deleted.</p>
+    </div>
+  }
+</ion-content>

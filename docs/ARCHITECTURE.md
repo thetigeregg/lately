@@ -85,4 +85,5 @@ CI, CodeQL, secret scanning, and Dependabot are configured here. The release, Te
 3. People, relationships, threads, and capture. **Done.**
 4. Nudges. **Done.**
 5. Backup files, before entering real data. **Done.**
-6. GitHub repo, rules, and TestFlight. Can move earlier.
+6. Groups. **Done.**
+7. GitHub repo, rules, and TestFlight. Can move earlier.

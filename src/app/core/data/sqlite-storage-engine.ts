@@ -1,3 +1,4 @@
+import type { Group } from '../models/group';
 import type { Interaction, Thread } from '../models/journal';
 import type { Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
@@ -12,7 +13,7 @@ import {
 const SETTINGS_ROW_ID = 1;
 
 /** Tables with a text `key` and a JSON `payload`. */
-type KeyedTable = 'meta' | 'people' | 'relationships' | 'threads' | 'interactions';
+type KeyedTable = 'meta' | 'people' | 'relationships' | 'personGroups' | 'threads' | 'interactions';
 
 interface PayloadRow {
   payload: string;
@@ -106,6 +107,18 @@ export class SqliteStorageEngine implements StorageEngine {
 
   async deleteRelationship(id: string): Promise<void> {
     await this.run('DELETE FROM relationships WHERE key = ?', [id]);
+  }
+
+  async listGroups(): Promise<Group[]> {
+    return (await this.list('personGroups')) as Group[];
+  }
+
+  async putGroup(group: Group): Promise<void> {
+    await this.put('personGroups', group.id, group);
+  }
+
+  async deleteGroup(id: string): Promise<void> {
+    await this.run('DELETE FROM personGroups WHERE key = ?', [id]);
   }
 
   async listThreads(): Promise<Thread[]> {

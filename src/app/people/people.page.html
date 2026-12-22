@@ -2,7 +2,7 @@
   <ion-toolbar>
     <ion-title>People</ion-title>
     <ion-buttons slot="end">
-      <ion-button routerLink="/tabs/people/new" aria-label="Add person">
+      <ion-button aria-label="Add person or group" (click)="add()">
         <ion-icon slot="icon-only" name="add" aria-hidden="true"></ion-icon>
       </ion-button>
     </ion-buttons>
@@ -17,8 +17,28 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
+  @if (shownGroups().length > 0) {
+    <ion-list>
+      <ion-list-header><ion-label>Groups</ion-label></ion-list-header>
+      @for (group of shownGroups(); track group.id) {
+        <ion-item [routerLink]="['/tabs/people/group', group.id]" [detail]="true">
+          <ion-label>
+            <h2>{{ group.name }}</h2>
+            @if (describeGroup(group); as about) {
+              <p>{{ about.members }}</p>
+              <p>{{ about.last }}</p>
+            }
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  }
+
   @if (shown().length > 0) {
     <ion-list>
+      @if (shownGroups().length > 0) {
+        <ion-list-header><ion-label>People</ion-label></ion-list-header>
+      }
       @for (person of shown(); track person.id) {
         <ion-item [routerLink]="['/tabs/people', person.id]" [detail]="true">
           <ion-label>
@@ -38,7 +58,7 @@
         </ion-item>
       }
     </ion-list>
-  } @else {
+  } @else if (shownGroups().length === 0) {
     <div class="empty-state">
       @if (searching()) {
         <h2>No one found</h2>

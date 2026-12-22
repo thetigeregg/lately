@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { toDay, today } from '../core/utils/day.util';
+import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { PeopleService } from '../people/people.service';
 import { TodayPage } from './today.page';
@@ -11,6 +12,7 @@ import { TodayPage } from './today.page';
 const saved = (): Promise<void> => Promise.resolve();
 const storage = {
   putPerson: saved,
+  putGroup: saved,
   putRelationship: saved,
   putThread: saved,
   putInteraction: saved,
@@ -52,7 +54,7 @@ describe('TodayPage', () => {
   });
 
   async function choose(text: string): Promise<void> {
-    await page.notNow(nina);
+    await page.notNow(page.suggestions()[0]);
     const { buttons } = sheets.create.mock.calls[0][0];
     buttons.find((button) => button.text === text)?.handler?.();
     await new Promise((resolve) => setTimeout(resolve));
@@ -64,6 +66,24 @@ describe('TodayPage', () => {
     expect(page.shown()).toHaveLength(2);
     page.showAll.set(true);
     expect(page.shown()).toHaveLength(3);
+  });
+
+  it('shows a group once instead of its members, and snoozes it', async () => {
+    const theo = await people.add(newPersonDetails('Theo', 'keepInTouch'));
+    const groups = TestBed.inject(GroupsService);
+    const { id } = await groups.add({
+      name: 'The Riveras',
+      memberIds: [nina.id, theo.id],
+      rhythmDays: 30,
+      catchUpWith: 'anyone',
+      paused: false,
+    });
+    expect(page.suggestions().map(({ target }) => target.name)).toEqual(['The Riveras']);
+    expect(page.linkTo(page.suggestions()[0])).toEqual(['/tabs/people/group', id]);
+    expect(page.logParams(page.suggestions()[0])).toEqual({ group: id });
+    await choose('Remind me tomorrow');
+    expect(groups.find(id)?.snoozedUntil).toBe(inDays(1));
+    expect(page.suggestions()).toEqual([]);
   });
 
   it('drops someone once you catch up', async () => {

@@ -26,7 +26,7 @@ export interface SqliteConnection {
 }
 
 export const SQLITE_DB_NAME = 'lately';
-export const SQLITE_SCHEMA_VERSION = 3;
+export const SQLITE_SCHEMA_VERSION = 4;
 
 /**
  * Native schema migrations, applied by the Capacitor plugin on open. Append a
@@ -74,6 +74,16 @@ export const SQLITE_UPGRADE_STATEMENTS: { toVersion: number; statements: string[
         payload TEXT NOT NULL
       );`,
       `CREATE TABLE IF NOT EXISTS interactions (
+        key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL
+      );`,
+    ],
+  },
+  {
+    // Groups; not named "groups", an SQL keyword. Matches Dexie version 4.
+    toVersion: 4,
+    statements: [
+      `CREATE TABLE IF NOT EXISTS personGroups (
         key TEXT PRIMARY KEY,
         payload TEXT NOT NULL
       );`,

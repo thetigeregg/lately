@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import Dexie, { Table } from 'dexie';
+import type { Group } from '../models/group';
 import type { Interaction, Thread } from '../models/journal';
 import type { Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
@@ -19,6 +20,7 @@ export class AppDb extends Dexie {
   meta!: Table<MetaEntry, string>;
   people!: Table<Person, string>;
   relationships!: Table<Relationship, string>;
+  personGroups!: Table<Group, string>;
   threads!: Table<Thread, string>;
   interactions!: Table<Interaction, string>;
 
@@ -40,6 +42,11 @@ export class AppDb extends Dexie {
     this.version(3).stores({
       threads: 'id',
       interactions: 'id',
+    });
+
+    // Groups. Matches SQLite schema version 4.
+    this.version(4).stores({
+      personGroups: 'id',
     });
   }
 }

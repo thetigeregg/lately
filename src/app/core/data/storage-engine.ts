@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import type { Group } from '../models/group';
 import type { Interaction, Thread } from '../models/journal';
 import type { Person } from '../models/person';
 import type { Relationship } from '../models/relationship';
@@ -10,7 +11,7 @@ import type { UserSettings } from '../models/settings';
  * and coverage in the shared contract suite (`storage-engine.contract.ts`).
  */
 export type StorageScope =
-  'settings' | 'meta' | 'people' | 'relationships' | 'threads' | 'interactions';
+  'settings' | 'meta' | 'people' | 'relationships' | 'personGroups' | 'threads' | 'interactions';
 
 /** App bookkeeping that isn't user data, such as when the last backup ran. */
 export interface MetaEntry {
@@ -47,6 +48,10 @@ export interface StorageEngine {
   listRelationships(): Promise<Relationship[]>;
   putRelationship(relationship: Relationship): Promise<void>;
   deleteRelationship(id: string): Promise<void>;
+
+  listGroups(): Promise<Group[]>;
+  putGroup(group: Group): Promise<void>;
+  deleteGroup(id: string): Promise<void>;
 
   listThreads(): Promise<Thread[]>;
   putThread(thread: Thread): Promise<void>;

@@ -54,9 +54,12 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 
 ## Groups and families
 
-- A group, such as "Mom and Dad", can have a shared rhythm.
-- Configurable per group: contact with **any member** _(proposed default)_ or **every member** resets the clock.
-- A member can also have their own separate rhythm.
+- A group, such as "Mom and Dad", shares one rhythm and is suggested once, instead of its members one by one.
+- Configurable per group: contact with **anyone** (the default) or **everyone** in it resets the clock. When waiting for everyone, paused members are left out.
+- Only keep-in-touch people can be members, and each is in one group at most.
+- A member can also be reminded about separately, with their own rhythm. Birthdays always stay per person.
+- Logging from a group starts with everyone in it selected.
+- Deleting a group keeps its people and their history.
 - One log entry can cover several people.
 - Threads belong to individuals, not groups.
 
@@ -92,10 +95,10 @@ A thread is something ongoing in a person's life: a new job, a surgery, a move.
 ## Screens
 
 1. **Today:** who to reach out to and why, plus upcoming dates.
-2. **People:** the keep-in-touch list and search across everyone.
+2. **People:** groups, the keep-in-touch list and search across everyone.
 3. **Person:** recap, open threads, connections, facts, and history.
 4. **Capture:** reachable from anywhere.
-5. **Settings:** nudge timing, groups, and backup.
+5. **Settings:** nudge timing and backup.
 
 ## Data and security
 

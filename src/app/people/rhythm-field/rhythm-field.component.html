@@ -1,0 +1,21 @@
+<ion-item>
+  <ion-select label="How often" [ngModel]="choice()" (ngModelChange)="choose($event)">
+    @for (option of presets; track option.days) {
+      <ion-select-option [value]="option.days">{{ option.label }}</ion-select-option>
+    }
+    <ion-select-option [value]="custom">Custom</ion-select-option>
+  </ion-select>
+</ion-item>
+@if (choice() === custom) {
+  <ion-item>
+    <ion-input
+      label="Days between catch-ups"
+      type="number"
+      inputmode="numeric"
+      min="1"
+      class="ion-text-right"
+      [ngModel]="customDays()"
+      (ngModelChange)="setCustomDays($event)"
+    />
+  </ion-item>
+}
