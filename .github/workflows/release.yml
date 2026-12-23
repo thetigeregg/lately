@@ -153,6 +153,16 @@ jobs:
           git config core.hooksPath /dev/null
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # npm packages ran next to these files, and this push skips review, so
+          # only the version may differ.
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          unversioned() { jq -S 'del(.version, .packages[""]?.version)' "$1"; }
+          for file in package.json package-lock.json; do
+            if [ "$(unversioned "$file")" != "$(unversioned "$RUNNER_TEMP/version/$file")" ]; then
+              echo "::error::$file changed in more than its version."
+              exit 1
+            fi
+          done
           for file in package.json package-lock.json CHANGELOG.md; do
             cp "$RUNNER_TEMP/version/$file" "$file"
           done
