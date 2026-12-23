@@ -68,6 +68,26 @@ describe('TodayPage', () => {
     expect(page.shown()).toHaveLength(3);
   });
 
+  it('lists what a group has coming up, and what I said I would do for it', async () => {
+    const theo = await people.add(newPersonDetails('Theo', 'keepInTouch'));
+    const { id } = await TestBed.inject(GroupsService).add({
+      name: 'The Riveras',
+      memberIds: [nina.id, theo.id],
+      rhythmDays: 30,
+      catchUpWith: 'anyone',
+      paused: false,
+    });
+    const thread = { personId: '', groupId: id, day: inDays(3) };
+    await journal.addThread({ ...thread, kind: 'theirs', title: 'Moving house' });
+    await journal.addThread({ ...thread, kind: 'mine', title: 'Lend them boxes' });
+    expect(page.comingUp()).toMatchObject([
+      { about: 'The Riveras', title: 'Moving house', link: ['/tabs/people/group', id] },
+    ]);
+    expect(page.promises()).toMatchObject([
+      { name: 'The Riveras', thread: { title: 'Lend them boxes' } },
+    ]);
+  });
+
   it('shows a group once instead of its members, and snoozes it', async () => {
     const theo = await people.add(newPersonDetails('Theo', 'keepInTouch'));
     const groups = TestBed.inject(GroupsService);
@@ -117,7 +137,7 @@ describe('TodayPage', () => {
     await journal.addThread({ ...thread, title: 'Too far', day: inDays(15) });
     await journal.addThread({ ...thread, title: 'Past', day: inDays(-1) });
     expect(page.comingUp()).toMatchObject([
-      { title: 'Starting school', about: "Leo, Nina's child", personId: leo.id },
+      { title: 'Starting school', about: "Leo, Nina's child", link: ['/tabs/people', leo.id] },
       { title: 'Birthday' },
     ]);
   });

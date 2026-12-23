@@ -29,6 +29,7 @@ import {
 } from '@ionic/angular';
 import type { CatchUpWith } from '../../core/models/group';
 import { newPersonDetails } from '../../core/models/person';
+import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
 import { PeopleService } from '../../people/people.service';
 import { RhythmFieldComponent } from '../../people/rhythm-field/rhythm-field.component';
@@ -63,6 +64,7 @@ import { GroupsService } from '../groups.service';
 export class GroupFormPage implements OnInit {
   private readonly groups = inject(GroupsService);
   private readonly people = inject(PeopleService);
+  private readonly journal = inject(JournalService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
 
@@ -143,9 +145,13 @@ export class GroupFormPage implements OnInit {
     if (!group) {
       return;
     }
+    const threads = [
+      ...this.journal.openThreads(group.id),
+      ...this.journal.resolvedThreads(group.id),
+    ].length;
     const confirmed = await this.dialogs.confirm(
       `Delete ${group.name}?`,
-      'Only the group is deleted. The people in it keep their notes and history, and go back to their own reminders.',
+      `${threads > 0 ? "What's going on with the group as a whole is deleted too. " : ''}The people in it keep their own notes and history, and go back to their own reminders.`,
       'Delete'
     );
     if (confirmed && (await this.dialogs.attempt(() => this.groups.remove(group.id)))) {

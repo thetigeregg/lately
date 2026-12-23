@@ -59,13 +59,13 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - Only keep-in-touch people can be members, and each is in one group at most.
 - A member can also be reminded about separately, with their own rhythm. Birthdays always stay per person.
 - Logging from a group starts with everyone in it selected.
-- Deleting a group keeps its people and their history.
+- Deleting a group keeps its people and their history, but not its own threads.
 - One log entry can cover several people.
-- Threads belong to individuals, not groups.
+- A thread can belong to a group as a whole, such as a family's move. While it's open it shows on every member's page. It's resolved once for all of them, and then stays on the group's page.
 
 ## Threads
 
-A thread is something ongoing in a person's life: a new job, a surgery, a move.
+A thread is something ongoing in the life of a person or a group: a new job, a surgery, a move.
 
 - It is open or resolved, with an optional date and updates over time.
 - A dated thread can prompt a check-in around that date.

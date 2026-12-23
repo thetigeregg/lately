@@ -38,10 +38,10 @@ export class JournalService {
     return this.interactions().find((interaction) => interaction.id === id);
   }
 
-  /** Dated threads first, soonest first; then the newest. */
-  openThreads(personId: string): Thread[] {
+  /** A person's or a group's own. Dated threads first, soonest first; then the newest. */
+  openThreads(ownerId: string): Thread[] {
     return this.threads()
-      .filter((thread) => thread.personId === personId && !thread.resolvedOn)
+      .filter((thread) => ownerOf(thread) === ownerId && !thread.resolvedOn)
       .sort(
         (a, b) =>
           (a.day ?? '9999').localeCompare(b.day ?? '9999') || b.createdAt.localeCompare(a.createdAt)
@@ -49,9 +49,9 @@ export class JournalService {
   }
 
   /** Most recently resolved first. */
-  resolvedThreads(personId: string): Thread[] {
+  resolvedThreads(ownerId: string): Thread[] {
     return this.threads()
-      .filter((thread) => thread.personId === personId && thread.resolvedOn)
+      .filter((thread) => ownerOf(thread) === ownerId && thread.resolvedOn)
       .sort((a, b) => (b.resolvedOn ?? '').localeCompare(a.resolvedOn ?? ''));
   }
 
@@ -167,6 +167,34 @@ export class JournalService {
         .filter((interaction) => interaction.personIds.length > 0)
     );
   }
+
+  /**
+   * Part of deleting a group: call inside its transaction, then `forgetGroup`
+   * once it commits. With `keepFor`, its threads become that person's instead.
+   */
+  async deleteGroupFromStorage(groupId: string, keepFor?: string): Promise<void> {
+    for (const thread of this.threads().filter((t) => t.groupId === groupId)) {
+      await (keepFor
+        ? this.storage.putThread(givenTo(thread, keepFor))
+        : this.storage.deleteThread(thread.id));
+    }
+  }
+
+  forgetGroup(groupId: string, keepFor?: string): void {
+    this.threads.update((all) =>
+      all.flatMap((thread) =>
+        thread.groupId !== groupId ? [thread] : keepFor ? [givenTo(thread, keepFor)] : []
+      )
+    );
+  }
+}
+
+function ownerOf({ groupId, personId }: Thread): string {
+  return groupId ?? personId;
+}
+
+function givenTo({ groupId: _groupId, ...thread }: Thread, personId: string): Thread {
+  return { ...thread, personId };
 }
 
 function now(): string {

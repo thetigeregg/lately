@@ -17,6 +17,7 @@ import {
 import { rhythmLabel } from '../../core/models/person';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { describeLastCaughtUp } from '../../journal/last-caught-up';
+import { JournalService } from '../../journal/journal.service';
 import { PeopleService } from '../../people/people.service';
 import { GroupsService } from '../groups.service';
 
@@ -43,6 +44,7 @@ import { GroupsService } from '../groups.service';
 export class GroupPage {
   private readonly groups = inject(GroupsService);
   private readonly people = inject(PeopleService);
+  private readonly journal = inject(JournalService);
 
   readonly formatDay = formatDay;
   readonly relativeDay = relativeDay;
@@ -70,8 +72,11 @@ export class GroupPage {
         }))
       : [];
   });
+  /** The group's own; `news` has its members'. */
+  readonly openThreads = computed(() => this.journal.openThreads(this.groupId()));
+  readonly resolvedThreads = computed(() => this.journal.resolvedThreads(this.groupId()));
   readonly news = computed(() => {
     const group = this.group();
-    return group ? this.people.newsAroundGroup(group) : [];
+    return group ? this.people.newsAroundGroup(group).filter(({ thread }) => !thread.groupId) : [];
   });
 }

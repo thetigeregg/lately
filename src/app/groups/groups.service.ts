@@ -2,11 +2,13 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import type { Group, GroupDetails } from '../core/models/group';
 import { byId } from '../core/utils/by-id.util';
+import { JournalService } from '../journal/journal.service';
 
 /** Groups, kept in memory like PeopleService. Writes reach storage first. */
 @Injectable({ providedIn: 'root' })
 export class GroupsService {
   private readonly storage = inject(STORAGE_ENGINE);
+  private readonly journal = inject(JournalService);
   private readonly allGroups = signal<readonly Group[]>([]);
 
   readonly groups = computed(() =>
@@ -65,29 +67,40 @@ export class GroupsService {
     await this.change(id, change);
   }
 
-  /** Deletes the group only; its members and their history stay. */
+  /** Deletes the group and its own threads; its members and their history stay. */
   async remove(id: string): Promise<void> {
-    await this.storage.deleteGroup(id);
+    await this.storage.runInTransaction(['personGroups', 'threads'], async () => {
+      await this.storage.deleteGroup(id);
+      await this.journal.deleteGroupFromStorage(id);
+    });
+    this.journal.forgetGroup(id);
     this.allGroups.update((groups) => groups.filter((group) => group.id !== id));
   }
 
   /**
    * Part of deleting a person or making them context only: call inside that
    * transaction, then `forgetPerson` once it commits. A group nobody is left
-   * in goes too.
+   * in goes too, with its threads unless `keepThreads` leaves them to the person.
    */
-  async removePersonFromStorage(personId: string): Promise<void> {
+  async removePersonFromStorage(personId: string, keepThreads = false): Promise<void> {
     const group = this.groupOf(personId);
     if (!group) {
       return;
     }
     const remaining = withoutPerson(group, personId);
-    await (remaining.memberIds.length > 0
-      ? this.storage.putGroup(remaining)
-      : this.storage.deleteGroup(group.id));
+    if (remaining.memberIds.length > 0) {
+      await this.storage.putGroup(remaining);
+      return;
+    }
+    await this.storage.deleteGroup(group.id);
+    await this.journal.deleteGroupFromStorage(group.id, keepThreads ? personId : undefined);
   }
 
-  forgetPerson(personId: string): void {
+  forgetPerson(personId: string, keepThreads = false): void {
+    const group = this.groupOf(personId);
+    if (group?.memberIds.length === 1) {
+      this.journal.forgetGroup(group.id, keepThreads ? personId : undefined);
+    }
     this.allGroups.update((groups) =>
       groups
         .map((group) => withoutPerson(group, personId))

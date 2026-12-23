@@ -42,6 +42,10 @@ export const routes: Routes = [
           import('./groups/group-form/group-form.page').then((m) => m.GroupFormPage),
       },
       {
+        path: 'people/group/:groupId/new-thread',
+        loadComponent: () => import('./journal/thread/thread.page').then((m) => m.ThreadPage),
+      },
+      {
         path: 'people/thread/:threadId',
         loadComponent: () => import('./journal/thread/thread.page').then((m) => m.ThreadPage),
       },

@@ -11,7 +11,10 @@ export interface ThreadUpdate {
 
 export interface Thread {
   id: string;
+  /** Whose it is, or empty for a group's. */
   personId: string;
+  /** The group it's about as a whole, such as a family's move. */
+  groupId?: string;
   kind: ThreadKind;
   title: string;
   /** `YYYY-MM-DD`, or null when it has no date. */
@@ -23,7 +26,7 @@ export interface Thread {
   updatedAt: string;
 }
 
-export type ThreadDetails = Pick<Thread, 'personId' | 'kind' | 'title' | 'day'>;
+export type ThreadDetails = Pick<Thread, 'personId' | 'groupId' | 'kind' | 'title' | 'day'>;
 
 /** One call, text, or visit with one or more people. */
 export interface Interaction {

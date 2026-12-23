@@ -151,8 +151,9 @@ export class PeopleService {
   }
 
   /**
-   * What's going on with the members, then with people connected to them. If
-   * it takes everyone, news waits for a catch-up with the member it's from.
+   * What's going on with the group, its members, then people connected to them.
+   * If it takes everyone, a member's news waits for a catch-up with them; the
+   * group's own could have come up with anyone.
    */
   newsAroundGroup(group: Group): NewsItem[] {
     const groupDay = this.lastCaughtUpWithGroup(group).last?.day ?? '';
@@ -165,6 +166,15 @@ export class PeopleService {
     const connected = news.flatMap(({ items }) =>
       items.filter(({ about, thread }) => about && !paused.some(({ id }) => id === thread.personId))
     );
+    const talkedOnce = this.lastCaughtUpWithGroup({ ...group, catchUpWith: 'anyone' });
+    const shared = this.journal
+      .openThreads(group.id)
+      .filter((thread) => thread.kind === 'theirs')
+      .map((thread): NewsItem => ({
+        thread,
+        about: '',
+        talkedOn: talkedOnce.last?.day ?? '',
+      }));
     // Members are often connected to each other, or to the same people.
     const byThread = new Map<string, NewsItem>();
     for (const item of [...own, ...connected]) {
@@ -180,7 +190,7 @@ export class PeopleService {
               : item.talkedOn,
       });
     }
-    return [...byThread.values()];
+    return [...shared, ...byThread.values()];
   }
 
   /** Snoozes or skips someone on Today. */
@@ -221,12 +231,12 @@ export class PeopleService {
     }
     // Groups are only for people to keep in touch with.
     const person = this.changed(id, change);
-    await this.storage.runInTransaction(['people', 'personGroups'], async () => {
+    await this.storage.runInTransaction(['people', 'personGroups', 'threads'], async () => {
       await this.storage.putPerson(person);
-      await this.groups.removePersonFromStorage(id);
+      await this.groups.removePersonFromStorage(id, true);
     });
     this.show(person);
-    this.groups.forgetPerson(id);
+    this.groups.forgetPerson(id, true);
   }
 
   private async change(id: string, change: Partial<Person>): Promise<void> {

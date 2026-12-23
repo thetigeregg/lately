@@ -56,7 +56,16 @@ export class PersonPage {
   readonly person = computed(() => this.people.find(this.id()));
   readonly group = computed(() => this.groups.groupOf(this.id()));
   readonly connections = computed(() => this.people.connectionsOf(this.id()));
-  readonly openThreads = computed(() => this.journal.openThreads(this.id()));
+  /** Their own, then their group's, marked with its name. */
+  readonly openThreads = computed(() => {
+    const group = this.group();
+    return [
+      ...this.journal.openThreads(this.id()).map((thread) => ({ thread, about: '' })),
+      ...(group
+        ? this.journal.openThreads(group.id).map((thread) => ({ thread, about: group.name }))
+        : []),
+    ];
+  });
   readonly resolvedThreads = computed(() => this.journal.resolvedThreads(this.id()));
   readonly history = computed(() => this.journal.history(this.id()));
   readonly lastCaughtUp = computed(() => {

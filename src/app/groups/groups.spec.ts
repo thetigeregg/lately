@@ -12,8 +12,10 @@ import { toDay, today } from '../core/utils/day.util';
 import { JournalService } from '../journal/journal.service';
 import { LogDraftService } from '../journal/log-draft.service';
 import { LogPage } from '../journal/log/log.page';
+import { ThreadPage } from '../journal/thread/thread.page';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
 import { PeopleService } from '../people/people.service';
+import { PersonPage } from '../people/person/person.page';
 import { suggestPeople } from '../today/today-planner';
 import { GroupFormPage } from './group-form/group-form.page';
 import { GroupPage } from './group/group.page';
@@ -24,7 +26,11 @@ vi.mock(
   () => import('../core/data/storage-transaction-context.node')
 );
 
-const nav = { navigateBack: vi.fn(), navigateRoot: vi.fn() };
+const nav = {
+  navigateBack: vi.fn(),
+  navigateRoot: vi.fn(),
+  pop: vi.fn(() => Promise.resolve(false)),
+};
 const dialogs = {
   confirm: () => Promise.resolve(true),
   attempt: async (action: () => Promise<unknown>) => {
@@ -51,7 +57,7 @@ describe('groups', () => {
         { provide: PeopleDialogsService, useValue: dialogs },
       ],
     });
-    for (const page of [GroupPage, GroupFormPage, LogPage]) {
+    for (const page of [GroupPage, GroupFormPage, LogPage, PersonPage, ThreadPage]) {
       TestBed.overrideComponent(page as Type<unknown>, { set: { template: '', imports: [] } });
     }
     await TestBed.compileComponents();
@@ -206,6 +212,97 @@ describe('groups', () => {
     await journal.addThread({ personId: dad.id, kind: 'theirs', title: 'Knee', day: null });
     await people.update(dad.id, { ...dad, paused: true });
     expect(people.newsAroundGroup(group)).toEqual([]);
+  });
+
+  it('have things going on of their own, shown to every member and resolved once', async () => {
+    const group = await groups.add(parents());
+    const page = open(ThreadPage, { groupId: group.id });
+    expect(page.ownerName()).toBe('Parents');
+    page.title.set('Moving house');
+    await page.save();
+    expect(nav.navigateBack).toHaveBeenCalledWith(`/tabs/people/group/${group.id}`);
+
+    const onGroup = open(GroupPage, { groupId: group.id });
+    const onMembers = [mom, dad].map(({ id }) => open(PersonPage, { id }));
+    expect(onGroup.openThreads()).toMatchObject([{ title: 'Moving house', personId: '' }]);
+    expect(onGroup.news()).toEqual([]);
+    for (const member of onMembers) {
+      expect(member.openThreads()).toMatchObject([
+        { about: 'Parents', thread: { title: 'Moving house' } },
+      ]);
+      expect(member.connectedThreads()).toEqual([]);
+    }
+
+    // Opened from a member's page, it goes back there.
+    nav.pop.mockResolvedValueOnce(true);
+    nav.navigateBack.mockClear();
+    await open(ThreadPage, { threadId: onGroup.openThreads()[0].id }).save(today());
+    expect(nav.navigateBack).not.toHaveBeenCalled();
+    expect(onGroup.openThreads()).toEqual([]);
+    expect(onGroup.resolvedThreads()).toHaveLength(1);
+    expect(onMembers.flatMap((member) => member.openThreads())).toEqual([]);
+  });
+
+  it('ask about their own news until it could have come up with anyone', async () => {
+    const day = (daysAgo: number): string => {
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+      return toDay(date);
+    };
+    const group = await groups.add(parents({ catchUpWith: 'everyone' }));
+    await log([mom.id, dad.id], day(5));
+    const thread = { personId: '', groupId: group.id, kind: 'theirs', day: day(3) } as const;
+    await journal.addThread({ ...thread, title: 'Moving house' });
+    const reasons = (): string[][] =>
+      suggestPeople(people.reminderContexts(), today()).map((suggestion) => suggestion.reasons);
+    const asking = [['Moving house was 3 days ago', expect.any(String)]];
+    expect(reasons()).toEqual(asking);
+    // Only the group asks, not a member who has their own reminders too.
+    await people.update(mom.id, { ...mom, remindSeparately: true });
+    expect(reasons()).toEqual(asking);
+    // Someone paused counts too: it still came up.
+    await people.update(dad.id, { ...dad, paused: true });
+    await log([dad.id], day(1));
+    expect(reasons()).toEqual([]);
+  });
+
+  it('take their own threads with them, but not those of their members', async () => {
+    const group = await groups.add(parents());
+    const details = { kind: 'theirs', day: null } as const;
+    await journal.addThread({ ...details, personId: '', groupId: group.id, title: 'Moving' });
+    await journal.addThread({ ...details, personId: mom.id, title: 'Knee' });
+    await groups.remove(group.id);
+    const titles = (): string[] =>
+      [group.id, mom.id, dad.id].flatMap((id) => journal.openThreads(id).map((t) => t.title));
+    expect(titles()).toEqual(['Knee']);
+    await journal.load();
+    expect(titles()).toEqual(['Knee']);
+  });
+
+  it('leave their threads to the last member made context only, unless deleted', async () => {
+    const add = async (memberIds: string[]): Promise<string> => {
+      const { id } = await groups.add(parents({ memberIds }));
+      const thread = { personId: '', groupId: id, kind: 'theirs', day: null } as const;
+      await journal.addThread({ ...thread, title: 'Moving' });
+      return id;
+    };
+    const first = await add([mom.id, dad.id]);
+    await people.update(dad.id, { ...dad, kind: 'context' });
+    expect(journal.openThreads(first)).toHaveLength(1);
+    await people.update(mom.id, { ...mom, kind: 'context' });
+    expect(journal.openThreads(mom.id)).toMatchObject([{ title: 'Moving', personId: mom.id }]);
+    const before = journal.contents();
+    await journal.load();
+    expect(journal.contents()).toEqual(before);
+
+    await people.update(mom.id, mom);
+    await people.update(dad.id, dad);
+    const second = await add([mom.id, dad.id]);
+    await people.remove(mom.id);
+    await people.remove(dad.id);
+    expect(journal.openThreads(second)).toEqual([]);
+    await journal.load();
+    expect(journal.contents()).toEqual([[], []]);
   });
 
   it('need a name and two people who are not in another group', async () => {
