@@ -13,7 +13,12 @@
 <ion-content>
   <ion-list>
     <ion-item>
-      <ion-select label="Who" placeholder="Choose" [(ngModel)]="otherId">
+      <ion-select
+        label="Who"
+        placeholder="Choose"
+        [ngModel]="otherId()"
+        (ngModelChange)="chooseOther($event)"
+      >
         <ion-select-option [value]="newPerson">Someone new</ion-select-option>
         <ion-select-option [value]="me">Me</ion-select-option>
         @for (other of others(); track other.id) {
@@ -38,7 +43,7 @@
         placeholder="Choose"
         [ngModel]="type()"
         (ngModelChange)="chooseType($event)"
-        (ionDismiss)="offerWords()"
+        (ionDismiss)="askNext()"
       >
         @for (option of choices; track option.name) {
           <ion-select-option [value]="option.name">{{ option.name }}</ion-select-option>
@@ -49,7 +54,12 @@
     @if (choice(); as choice) {
       @if (choice.words.length > 1) {
         <ion-item>
-          <ion-select #wordSelect label="More specifically" [(ngModel)]="word">
+          <ion-select
+            #wordSelect
+            label="More specifically"
+            [(ngModel)]="word"
+            (ionDismiss)="askNext()"
+          >
             @for (option of choice.words; track option) {
               <ion-select-option [value]="option">{{ option }}</ion-select-option>
             }
@@ -57,6 +67,7 @@
         </ion-item>
         <ion-item>
           <ion-select
+            #reverseWordSelect
             [label]="reverseRoleLabel()"
             labelPlacement="stacked"
             [(ngModel)]="reverseWord"

@@ -75,7 +75,13 @@ export class ConnectPage {
   private readonly wordSelect = viewChild<string, ElementRef<HTMLIonSelectElement>>('wordSelect', {
     read: ElementRef,
   });
-  private askForWord = false;
+  private readonly reverseWordSelect = viewChild<string, ElementRef<HTMLIonSelectElement>>(
+    'reverseWordSelect',
+    { read: ElementRef }
+  );
+  private filledInWord = '';
+  /** Lists to open next, one after another. */
+  private toAsk: (() => ElementRef<HTMLIonSelectElement> | undefined)[] = [];
   readonly label = signal('');
   readonly reverseLabel = signal('');
   readonly saving = signal(false);
@@ -117,18 +123,36 @@ export class ConnectPage {
 
   chooseType(type: string): void {
     this.type.set(type);
-    const choice = this.choice();
-    this.word.set(choice?.words[0] ?? '');
-    this.reverseWord.set(choice?.reverseWords[0] ?? '');
-    this.askForWord = (choice?.words.length ?? 0) > 1;
+    this.fillInWord();
+    this.reverseWord.set(this.people.wordFor(this.id(), this.choice()?.reverseWords ?? ['']));
+    const unclear = (side: 'words' | 'reverseWords', word: string): boolean => {
+      const words = this.choice()?.[side] ?? [];
+      return words.length > 1 && word === words[0];
+    };
+    // Only asks what other connections don't show already.
+    this.toAsk = [
+      ...(unclear('words', this.word()) ? [this.wordSelect] : []),
+      ...(unclear('reverseWords', this.reverseWord()) ? [this.reverseWordSelect] : []),
+    ];
   }
 
-  /** Once the first list has closed, so that two aren't open at the same time. */
-  async offerWords(): Promise<void> {
-    if (this.askForWord) {
-      this.askForWord = false;
-      await this.wordSelect()?.nativeElement.open();
+  chooseOther(id: string): void {
+    this.otherId.set(id);
+    // A word I picked myself stays.
+    if (this.word() === this.filledInWord) {
+      this.fillInWord();
     }
+  }
+
+  /** "Mother" rather than "parent", for people it's known of. */
+  private fillInWord(): void {
+    this.filledInWord = this.people.wordFor(this.otherId() ?? '', this.choice()?.words ?? ['']);
+    this.word.set(this.filledInWord);
+  }
+
+  /** Once a list has closed, so that two aren't open at the same time. */
+  async askNext(): Promise<void> {
+    await this.toAsk.shift()?.()?.nativeElement.open();
   }
 
   async save(): Promise<void> {

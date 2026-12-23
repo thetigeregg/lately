@@ -321,6 +321,67 @@ describe('people pages', () => {
     expect(roles()).toHaveLength(4);
   });
 
+  it('connecting asks both ways, only for what other connections do not show', async () => {
+    const mom = await people.add(newPersonDetails('Mom', 'keepInTouch'));
+    const page = open(ConnectPage, mom.id);
+    page.chooseOther(ME_ID);
+    page.chooseType('child');
+    expect([page.word(), page.reverseWord()]).toEqual(['child', 'parent']);
+    page.word.set('son');
+    page.reverseWord.set('mother');
+    await page.save();
+
+    const withSam = open(ConnectPage, sam.id);
+    withSam.chooseType('sibling');
+    withSam.reverseWord.set('brother');
+    withSam.chooseOther(ME_ID);
+    // Filled in for me, and what I'd already picked for Sam stays.
+    expect([withSam.word(), withSam.reverseWord()]).toEqual(['brother', 'brother']);
+    withSam.word.set('sibling');
+    withSam.chooseOther(mom.id);
+    expect(withSam.word()).toBe('sibling');
+    withSam.chooseOther(ME_ID);
+    withSam.word.set('brother');
+    await withSam.save();
+
+    // Sam is my brother, so my mom is suggested as his.
+    const samsPage = open(PersonPage, sam.id);
+    const [suggested] = samsPage.family();
+    expect(samsPage.family()).toMatchObject([
+      { otherId: mom.id, name: 'Mom', role: 'mother', reverseRole: 'son' },
+    ]);
+    expect(people.familyOf(mom.id)).toMatchObject([{ name: 'Sam', role: 'son' }]);
+    await Promise.all([samsPage.connectFamily(suggested), samsPage.connectFamily(suggested)]);
+    expect(samsPage.family()).toEqual([]);
+    expect(people.connectionsOf(mom.id)).toMatchObject([
+      { name: 'Me', role: 'son' },
+      { name: 'Sam', role: 'son' },
+    ]);
+  });
+
+  it('hidden family is not suggested on either page again', async () => {
+    const [mom, dave] = [
+      await people.add(newPersonDetails('Mom', 'keepInTouch')),
+      await people.add(newPersonDetails('Dave', 'context')),
+    ];
+    for (const child of [sam, dave]) {
+      await people.connect({
+        ...relationFromWords('mother', 'child'),
+        fromId: mom.id,
+        toId: child.id,
+      });
+    }
+    const page = open(PersonPage, dave.id);
+    expect(page.family()).toMatchObject([{ name: 'Sam', role: 'sibling' }]);
+    await page.hideFamily(page.family()[0]);
+    expect([page.family(), people.familyOf(sam.id)]).toEqual([[], []]);
+    // Only as siblings: they can still turn out to be something else.
+    expect(people.find(dave.id)?.notConnectedTo).toEqual([{ id: sam.id, kin: 'sibling' }]);
+    // Editing them keeps it that way.
+    await people.update(dave.id, newPersonDetails('David', 'context'));
+    expect(page.family()).toEqual([]);
+  });
+
   it('dialogs report whether a change was saved', async () => {
     expect(await TestBed.inject(PeopleDialogsService).attempt(() => Promise.resolve())).toBe(true);
   });

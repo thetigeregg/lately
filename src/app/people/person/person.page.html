@@ -115,7 +115,7 @@
             } @else {
               {{ connection.name }}
             }
-            <p>{{ connection.role }}</p>
+            <p>{{ person.name }}'s {{ connection.role }}</p>
           </ion-label>
           <ion-button
             slot="end"
@@ -130,6 +130,33 @@
       } @empty {
         <ion-item>
           <ion-label color="medium">No connections yet</ion-label>
+        </ion-item>
+      }
+      @for (member of family(); track member.otherId) {
+        <ion-item>
+          <ion-label class="ion-text-wrap">
+            {{ member.name }}
+            <p>Suggested: {{ person.name }}'s {{ member.role }}</p>
+          </ion-label>
+          <ion-button
+            slot="end"
+            fill="clear"
+            color="medium"
+            [attr.aria-label]="'Hide ' + member.name + ', ' + member.role"
+            [disabled]="changingFamily()"
+            (click)="hideFamily(member)"
+          >
+            Hide
+          </ion-button>
+          <ion-button
+            slot="end"
+            fill="clear"
+            [attr.aria-label]="'Add ' + member.name + ', ' + member.role"
+            [disabled]="changingFamily()"
+            (click)="connectFamily(member)"
+          >
+            Add
+          </ion-button>
         </ion-item>
       }
     </ion-list>

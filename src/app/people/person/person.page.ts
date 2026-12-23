@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   IonBackButton,
@@ -15,6 +15,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { CONTACT_METHOD_LABELS, rhythmLabel } from '../../core/models/person';
+import { relationFromWords } from '../../core/models/relationship';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { timeThere } from '../../core/utils/time-zone.util';
@@ -22,7 +23,7 @@ import { describeLastCaughtUp } from '../../journal/last-caught-up';
 import { GroupsService } from '../../groups/groups.service';
 import { JournalService } from '../../journal/journal.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
-import { PeopleService, type PersonConnection } from '../people.service';
+import { PeopleService, type FamilyMember, type PersonConnection } from '../people.service';
 
 @Component({
   selector: 'app-person',
@@ -58,6 +59,8 @@ export class PersonPage {
   readonly timeThere = computed(() => timeThere(this.person()?.timeZone ?? null));
   readonly group = computed(() => this.groups.groupOf(this.id()));
   readonly connections = computed(() => this.people.connectionsOf(this.id()));
+  readonly changingFamily = signal(false);
+  readonly family = computed(() => this.people.familyOf(this.id()));
   /** Their own, then their group's, marked with its name. */
   readonly openThreads = computed(() => {
     const group = this.group();
@@ -109,6 +112,30 @@ export class PersonPage {
       .filter((id) => id !== this.id())
       .flatMap((id) => this.people.find(id)?.name ?? []);
     return others.length > 0 ? `${what} with ${others.join(', ')} too` : what;
+  }
+
+  async connectFamily({ otherId, role, reverseRole }: FamilyMember): Promise<void> {
+    await this.changeFamily(() =>
+      this.people.connect({
+        ...relationFromWords(role, reverseRole),
+        fromId: otherId,
+        toId: this.id(),
+      })
+    );
+  }
+
+  async hideFamily(member: FamilyMember): Promise<void> {
+    await this.changeFamily(() => this.people.hideFamily(this.id(), member));
+  }
+
+  /** One at a time: a second tap would connect them twice, or undo the first. */
+  private async changeFamily(change: () => Promise<void>): Promise<void> {
+    if (this.changingFamily()) {
+      return;
+    }
+    this.changingFamily.set(true);
+    await this.dialogs.attempt(change);
+    this.changingFamily.set(false);
   }
 
   async disconnect(connection: PersonConnection): Promise<void> {

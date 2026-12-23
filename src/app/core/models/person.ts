@@ -33,6 +33,8 @@ export interface Person {
   snoozedUntil: string | null;
   /** `YYYY-MM-DD` of the last "skip this time", which restarts the rhythm. */
   skippedOn: string | null;
+  /** Family suggestions I've hidden: who, and what they'd be to this person ("sibling"). */
+  notConnectedTo?: { id: string; kin: string }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -40,7 +42,7 @@ export interface Person {
 /** What a person is created or edited with; the rest is filled in on save. */
 export type PersonDetails = Omit<
   Person,
-  'id' | 'snoozedUntil' | 'skippedOn' | 'createdAt' | 'updatedAt'
+  'id' | 'snoozedUntil' | 'skippedOn' | 'notConnectedTo' | 'createdAt' | 'updatedAt'
 >;
 
 const DEFAULT_RHYTHM_DAYS = 30;

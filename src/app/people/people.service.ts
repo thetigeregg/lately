@@ -4,6 +4,7 @@ import { byId } from '../core/utils/by-id.util';
 import { searchable } from '../core/utils/text.util';
 import { GroupsService } from '../groups/groups.service';
 import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
+import { suggestFamily, wordFor, type FamilySuggestion } from '../core/models/family';
 import type { Group } from '../core/models/group';
 import type { NewsItem, ReminderContext } from '../today/today-planner';
 import type { DatedNews } from '../notifications/notification-planner';
@@ -19,6 +20,11 @@ import {
 } from '../core/models/relationship';
 
 /** A connection ready to show. `person` is null for the app's owner. */
+/** Probably family, but not connected yet. */
+export interface FamilyMember extends FamilySuggestion {
+  name: string;
+}
+
 export interface PersonConnection {
   relationshipId: string;
   person: Person | null;
@@ -368,6 +374,34 @@ export class PeopleService {
     this.allPeople.update((people) => [...people, person]);
     this.relationships.update((all) => [...all, relationship]);
     return person;
+  }
+
+  /** Family who could be connected to them, going by the connections there are. */
+  familyOf(personId: string): FamilyMember[] {
+    // Hidden from either one's page.
+    const hides = (id: string, otherId: string, kin: string): boolean =>
+      this.find(id)?.notConnectedTo?.some((not) => not.id === otherId && not.kin === kin) ?? false;
+    return suggestFamily(
+      this.relationships(),
+      personId,
+      (otherId, kin, reverseKin) =>
+        hides(personId, otherId, kin) || hides(otherId, personId, reverseKin)
+    ).flatMap((suggestion) => {
+      const { otherId } = suggestion;
+      const name = otherId === ME_ID ? 'Me' : this.find(otherId)?.name;
+      return name ? [{ ...suggestion, name }] : [];
+    });
+  }
+
+  /** Stops suggesting that they're family in this way. */
+  async hideFamily(personId: string, { otherId, kin }: FamilySuggestion): Promise<void> {
+    const hidden = this.find(personId)?.notConnectedTo ?? [];
+    await this.change(personId, { notConnectedTo: [...hidden, { id: otherId, kin }] });
+  }
+
+  /** The word that fits someone, such as "mother", if a connection shows which. */
+  wordFor(id: string, words: readonly string[]): string {
+    return wordFor(this.relationships(), id, words);
   }
 
   async disconnect(relationshipId: string): Promise<void> {

@@ -132,6 +132,10 @@ const GRANDCHILD = ['grandchild', 'grandson', 'granddaughter'];
 const AUNT_OR_UNCLE = ['aunt or uncle', 'aunt', 'uncle'];
 const NIECE_OR_NEPHEW = ['niece or nephew', 'niece', 'nephew'];
 
+const PARENT_IN_LAW = ['parent-in-law', 'mother-in-law', 'father-in-law'];
+const CHILD_IN_LAW = ['child-in-law', 'son-in-law', 'daughter-in-law'];
+const SIBLING_IN_LAW = ['sibling-in-law', 'brother-in-law', 'sister-in-law'];
+
 /** What someone can be to someone else, besides a description of my own. */
 export const RELATION_CHOICES: readonly RelationChoice[] = [
   [SPOUSE, SPOUSE],
@@ -144,6 +148,9 @@ export const RELATION_CHOICES: readonly RelationChoice[] = [
   [AUNT_OR_UNCLE, NIECE_OR_NEPHEW],
   [NIECE_OR_NEPHEW, AUNT_OR_UNCLE],
   [['cousin'], ['cousin']],
+  [PARENT_IN_LAW, CHILD_IN_LAW],
+  [CHILD_IN_LAW, PARENT_IN_LAW],
+  [SIBLING_IN_LAW, SIBLING_IN_LAW],
   [['friend'], ['friend']],
   [['coworker'], ['coworker']],
 ].map(([words, reverseWords]) => ({ name: words[0], words, reverseWords }));
