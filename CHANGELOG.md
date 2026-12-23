@@ -72,3 +72,6 @@
 ## v0.13.0 - 2026-12-23
 - 69b9036 feat(notifications): remind me of promises and more birthdays (#18)
 
+## v0.14.0 - 2026-12-23
+- b5a4841 feat(notifications): remind me at a time I choose (#19)
+
