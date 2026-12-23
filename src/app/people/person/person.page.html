@@ -15,7 +15,14 @@
 <ion-content>
   @if (person(); as person) {
     @if (person.kind === 'context') {
-      <p class="list-note">Context only. You won't be nudged about {{ person.name }}.</p>
+      <p class="list-note">
+        Context only.
+        @if (askWith(); as names) {
+          Ask {{ names }} about {{ person.name }}.
+        } @else {
+          No one's chosen to ask about {{ person.name }}. You can choose in Edit.
+        }
+      </p>
     }
 
     <div class="contact-actions">

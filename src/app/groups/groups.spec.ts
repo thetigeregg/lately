@@ -272,7 +272,10 @@ describe('groups', () => {
       date.setDate(date.getDate() - daysAgo);
       return toDay(date);
     };
-    const alex = await people.add(newPersonDetails('Alex', 'context'));
+    const alex = await people.add({
+      ...newPersonDetails('Alex', 'context'),
+      askWith: [mom.id, dad.id],
+    });
     for (const parent of [mom, dad]) {
       await people.connect({
         fromId: alex.id,
@@ -296,6 +299,14 @@ describe('groups', () => {
     expect(people.datedNews()).toMatchObject([{ name: 'Alex', day: day(3), heardOn: day(1) }]);
     // Still on both pages, to follow.
     expect(people.newsAround(dad.id)).toHaveLength(1);
+
+    // Only those chosen are asked, connected or not.
+    const kim = await people.add(newPersonDetails('Kim', 'keepInTouch'));
+    await people.update(alex.id, { ...alex, askWith: [kim.id] });
+    expect([people.newsAround(dad.id), people.newsAround(mom.id)]).toEqual([[], []]);
+    expect(people.newsAround(kim.id)).toMatchObject([{ about: 'Alex', talkedOn: '' }]);
+    await people.remove(kim.id);
+    expect(people.askedAboutWith(people.find(alex.id) ?? alex)).toEqual([]);
 
     // News of their own still waits for them.
     await journal.addThread({ personId: dad.id, kind: 'theirs', title: 'Trip', day: day(2) });
