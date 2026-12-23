@@ -90,7 +90,11 @@
 
 <ng-template #threadRow let-item="item">
   @let thread = item.thread;
-  <ion-item [routerLink]="['/tabs/people/thread', thread.id]" [detail]="true">
+  <ion-item
+    [routerLink]="['/tabs/people/thread', thread.id]"
+    [queryParams]="{ from: 'visit' }"
+    [detail]="true"
+  >
     <ion-label class="ion-text-wrap">
       {{ thread.title }}
       @if (item.about) {

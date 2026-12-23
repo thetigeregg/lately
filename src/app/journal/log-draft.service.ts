@@ -7,7 +7,7 @@ const DRAFTS_KEY = 'logDraft';
 /** The person, group, or visit whose "Log contact" was tapped. */
 export interface LogTarget {
   kind: 'person' | 'group' | 'visit';
-  /** For a visit, the IDs of everyone there. */
+  /** For a visit, the IDs of everyone there, with commas between. */
   id: string;
 }
 
@@ -37,13 +37,20 @@ export class LogDraftService {
     }
     const { kind, id } = startedFor;
     const matches = ({ startedFor: from, details: { personIds } }: LogDraft): boolean => {
+      if (kind === 'visit') {
+        // Still fits once more people are coming, or someone in it was deleted.
+        const visitors = id.split(',');
+        return from?.kind === kind && personIds.every((personId) => visitors.includes(personId));
+      }
       const startedHere = from?.kind === kind && from.id === id;
-      if (kind !== 'person' || personIds.length === 0) {
+      if (kind === 'group' || personIds.length === 0) {
         return startedHere;
       }
       // A note about several people opens where it was started, if that still
       // fits; otherwise from any of them, so it's never out of reach.
-      const elsewhere = from && (from.kind !== 'person' || personIds.includes(from.id));
+      // Nobody would find a visit again, so its note opens from anyone there.
+      const elsewhere =
+        from && (from.kind === 'group' || (from.kind === 'person' && personIds.includes(from.id)));
       return personIds.includes(id) && (startedHere || !elsewhere || personIds.length === 1);
     };
     return newestFirst.find(matches) ?? null;

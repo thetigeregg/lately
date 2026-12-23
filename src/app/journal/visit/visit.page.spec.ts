@@ -9,9 +9,10 @@ import { GroupsService } from '../../groups/groups.service';
 import { PeopleService } from '../../people/people.service';
 import { JournalService } from '../journal.service';
 import { LogPage } from '../log/log.page';
+import { ThreadPage } from '../thread/thread.page';
 import { VisitPage } from './visit.page';
 
-const nav = { navigateBack: vi.fn() };
+const nav = { navigateBack: vi.fn(), pop: vi.fn(() => Promise.resolve(true)) };
 const meta = new Map<string, MetaEntry>();
 const saved = (): Promise<void> => Promise.resolve();
 const storage = {
@@ -24,6 +25,7 @@ const storage = {
   putGroup: saved,
   putRelationship: saved,
   putThread: saved,
+  deletePerson: saved,
   putInteraction: saved,
   runInTransaction: (_scope: unknown, action: () => Promise<unknown>) => action(),
 };
@@ -56,7 +58,7 @@ describe('VisitPage', () => {
         { provide: NavController, useValue: nav },
       ],
     });
-    for (const page of [LogPage, VisitPage]) {
+    for (const page of [LogPage, ThreadPage, VisitPage]) {
       TestBed.overrideComponent(page as Type<unknown>, { set: { template: '', imports: [] } });
     }
     await TestBed.compileComponents();
@@ -136,19 +138,35 @@ describe('VisitPage', () => {
     expect(page.personIds()).toEqual([ray.id]);
   });
 
-  it('starts the log as a visit with everyone, with a draft of its own', async () => {
+  it('starts the log as a visit with everyone, and finds its unfinished note again', async () => {
     const visit = await open(VisitPage);
     visit.personIds.set([theo.id, ray.id]);
     const page = await open(LogPage, visit.logParams());
     expect(page.method()).toBe('visit');
-    expect([...page.personIds()].sort()).toEqual([theo.id, ray.id].sort());
+    // In the order they're listed, since follow-ups start out about the first.
+    expect(page.personIds()).toEqual([ray.id, theo.id]);
     page.note.set('Dinner');
     page.ionViewWillLeave();
-    expect((await open(LogPage, { person: ray.id })).note()).toBe('');
+    expect((await open(LogPage, { person: ray.id })).note()).toBe('Dinner');
+    expect((await open(LogPage, { person: nina.id })).note()).toBe('');
+    visit.personIds.set([nina.id, ray.id]);
+    expect((await open(LogPage, visit.logParams())).note()).toBe('');
+    // One more is coming.
+    visit.personIds.set([theo.id, ray.id, nina.id]);
     const again = await open(LogPage, visit.logParams());
     expect(again.note()).toBe('Dinner');
+    expect(again.personIds()).toEqual([ray.id, theo.id, nina.id]);
     await again.save();
     expect(journal.history(ray.id)).toMatchObject([{ method: 'visit', note: 'Dinner' }]);
     expect(nav.navigateBack).toHaveBeenCalledWith('/tabs/people');
+  });
+
+  it('returns to the recap from any thread opened there', async () => {
+    const [thread] = journal.openThreads(ray.id);
+    await (await open(ThreadPage, { threadId: thread.id, from: 'visit' })).save();
+    expect(nav.pop).toHaveBeenCalledOnce();
+    expect(nav.navigateBack).not.toHaveBeenCalled();
+    await (await open(ThreadPage, { threadId: thread.id })).save();
+    expect(nav.navigateBack).toHaveBeenCalledOnce();
   });
 });

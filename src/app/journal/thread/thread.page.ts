@@ -65,6 +65,8 @@ export class ThreadPage implements OnInit {
   readonly threadId = input<string>();
   readonly id = input<string>();
   readonly groupId = input<string>();
+  /** `visit` if it was opened from a visit's recap. */
+  readonly from = input<string>();
 
   readonly formatDay = formatDay;
   readonly thread = computed(() => this.journal.findThread(this.threadId() ?? ''));
@@ -150,13 +152,14 @@ export class ThreadPage implements OnInit {
 
   /**
    * Taken before a change, as a deleted thread has no owner. A group's thread
-   * is also opened from its members, so it goes back to where it was opened.
+   * is also opened from its members, so it goes back to where it was opened,
+   * as does any thread opened from a visit's recap, which isn't stored.
    */
   private leaving(): () => Promise<void> {
     const { groupId } = this.owner();
     const link = this.ownerLink();
     return async () => {
-      if (!groupId || !(await this.nav.pop())) {
+      if (!(groupId || this.from()) || !(await this.nav.pop())) {
         await this.nav.navigateBack(link);
       }
     };
