@@ -106,7 +106,7 @@ export class PeopleService {
   newsAround(personId: string): NewsItem[] {
     const person = this.find(personId);
     const talkedOn = (person && this.lastCaughtUpWith(person)?.day) ?? '';
-    const newsOf = (id: string, about: string): NewsItem[] =>
+    const newsOf = (id: string, about: string, talkedOn: string): NewsItem[] =>
       this.journal
         .openThreads(id)
         .filter((thread) => thread.kind === 'theirs')
@@ -117,9 +117,19 @@ export class PeopleService {
         return [];
       }
       seen.add(person.id);
-      return newsOf(person.id, `${person.name} (${role})`);
+      return newsOf(person.id, `${person.name} (${role})`, this.lastHeardAbout(person));
     });
-    return [...newsOf(personId, ''), ...connected];
+    return [...newsOf(personId, '', talkedOn), ...connected];
+  }
+
+  /**
+   * The last catch-up with them or anyone connected to them, or empty. News of
+   * a cousin could have come up with either parent, so it's asked about once.
+   */
+  private lastHeardAbout(person: Person): string {
+    return [person, ...this.connectionsOf(person.id).flatMap(({ person }) => person ?? [])]
+      .map((other) => this.lastCaughtUpWith(other)?.day ?? '')
+      .reduce(latest);
   }
 
   lastCaughtUpWith(person: Person): LastCaughtUp | null {
@@ -182,12 +192,9 @@ export class PeopleService {
       byThread.set(item.thread.id, {
         thread: item.thread,
         about,
-        talkedOn:
-          group.catchUpWith === 'anyone'
-            ? groupDay
-            : talkedOn > item.talkedOn
-              ? talkedOn
-              : item.talkedOn,
+        talkedOn: [talkedOn, item.talkedOn, group.catchUpWith === 'anyone' ? groupDay : ''].reduce(
+          latest
+        ),
       });
     }
     return [...shared, ...byThread.values()];
@@ -310,6 +317,11 @@ export class PeopleService {
     await this.storage.deleteRelationship(relationshipId);
     this.relationships.update((all) => all.filter((r) => r.id !== relationshipId));
   }
+}
+
+/** Of two days, either of which can be empty. */
+function latest(a: string, b: string): string {
+  return a > b ? a : b;
 }
 
 /** Fills in fields added since the person was saved. */

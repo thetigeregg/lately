@@ -266,6 +266,40 @@ describe('groups', () => {
     expect(reasons()).toEqual([]);
   });
 
+  it('are not needed to ask about a cousin only once, whichever parent it came up with', async () => {
+    const day = (daysAgo: number): string => {
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+      return toDay(date);
+    };
+    const alex = await people.add(newPersonDetails('Alex', 'context'));
+    for (const parent of [mom, dad]) {
+      await people.connect({
+        fromId: alex.id,
+        toId: parent.id,
+        type: 'custom',
+        label: 'nephew',
+        reverseLabel: 'aunt or uncle',
+      });
+    }
+    await log([mom.id, dad.id], day(5));
+    await journal.addThread({ personId: alex.id, kind: 'theirs', title: 'Surgery', day: day(3) });
+    const asked = (): string[] =>
+      suggestPeople(people.reminderContexts(), today()).map(
+        ({ target, reasons }) => `${target.name}: ${reasons[0]}`
+      );
+    const reason = 'Alex (nephew): Surgery was 3 days ago';
+    expect(asked()).toEqual([`Dad: ${reason}`, `Mom: ${reason}`]);
+    await log([mom.id], day(1));
+    expect(asked()).toEqual([]);
+    // Still on both pages, to follow.
+    expect(people.newsAround(dad.id)).toHaveLength(1);
+
+    // News of their own still waits for them.
+    await journal.addThread({ personId: dad.id, kind: 'theirs', title: 'Trip', day: day(2) });
+    expect(asked()).toEqual(['Dad: Trip was 2 days ago']);
+  });
+
   it('take their own threads with them, but not those of their members', async () => {
     const group = await groups.add(parents());
     const details = { kind: 'theirs', day: null } as const;

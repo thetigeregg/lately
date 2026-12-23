@@ -53,6 +53,7 @@ The time zone is picked from a list, which starts from where they live. If it is
 - People can be connected to me and to each other: spouse, parent, child, sibling, friend, coworker, or a custom label.
 - A relationship appears on both people's pages, worded correctly for each side.
 - Threads from connected people can appear in a recap: "Ask how Dave's baby is doing."
+- Someone I only follow through others, such as a cousin I ask my parents about, is context only and connected to them. Once I've caught up with any of those people, Today stops asking about that news, though it stays on their pages.
 
 ## Groups and families
 
