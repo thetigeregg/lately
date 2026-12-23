@@ -39,3 +39,6 @@
 ## v0.2.4 - 2026-12-23
 - c6c8ecc chore(deps): update Capacitor 9.2.1, plist 6, and lint tools (#7)
 
+## v0.3.0 - 2026-12-23
+- 05e7f73 feat(people): remove the contact preference (#8)
+
