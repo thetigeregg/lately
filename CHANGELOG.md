@@ -30,3 +30,6 @@
 ## v0.2.1 - 2026-12-23
 - dcf61e6 ci: let releases push to a protected main (#3)
 
+## v0.2.2 - 2026-12-23
+- 10d6c68 docs: describe Lately's own release bot (#4)
+
