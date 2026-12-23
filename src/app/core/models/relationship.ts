@@ -112,3 +112,76 @@ export function relationFromWord(
     ? { type, label: '', reverseLabel: '' }
     : { type: 'custom', label, reverseLabel: REVERSE_WORDS.get(key) ?? label };
 }
+
+/** A choice such as "sibling", with more specific words for each side. */
+export interface RelationChoice {
+  /** The neutral word, which always comes first among the words. */
+  name: string;
+  words: readonly string[];
+  /** What the other side can be; the neutral word first. */
+  reverseWords: readonly string[];
+}
+
+const SPOUSE = ['spouse', 'husband', 'wife'];
+const PARTNER = ['partner', 'boyfriend', 'girlfriend'];
+const PARENT = ['parent', 'mother', 'father'];
+const CHILD = ['child', 'son', 'daughter'];
+const SIBLING = ['sibling', 'brother', 'sister'];
+const GRANDPARENT = ['grandparent', 'grandmother', 'grandfather'];
+const GRANDCHILD = ['grandchild', 'grandson', 'granddaughter'];
+const AUNT_OR_UNCLE = ['aunt or uncle', 'aunt', 'uncle'];
+const NIECE_OR_NEPHEW = ['niece or nephew', 'niece', 'nephew'];
+
+/** What someone can be to someone else, besides a description of my own. */
+export const RELATION_CHOICES: readonly RelationChoice[] = [
+  [SPOUSE, SPOUSE],
+  [PARTNER, PARTNER],
+  [PARENT, CHILD],
+  [CHILD, PARENT],
+  [SIBLING, SIBLING],
+  [GRANDPARENT, GRANDCHILD],
+  [GRANDCHILD, GRANDPARENT],
+  [AUNT_OR_UNCLE, NIECE_OR_NEPHEW],
+  [NIECE_OR_NEPHEW, AUNT_OR_UNCLE],
+  [['cousin'], ['cousin']],
+  [['friend'], ['friend']],
+  [['coworker'], ['coworker']],
+].map(([words, reverseWords]) => ({ name: words[0], words, reverseWords }));
+
+/** Stores two chosen words: as a known type if it says the same, or else as a custom one. */
+export function relationFromWords(
+  word: string,
+  reverseWord: string
+): Pick<Relationship, 'type' | 'label' | 'reverseLabel'> {
+  const type = RELATIONSHIP_TYPES.find((known) => known === word && known !== 'custom');
+  return type && reverseRole(type, '') === reverseWord
+    ? { type, label: '', reverseLabel: '' }
+    : { type: 'custom', label: word, reverseLabel: reverseWord };
+}
+
+/**
+ * The words for `stored` once `added` is entered for the same two people, or
+ * null if they're different connections. "Brother" refines "sibling"; a neutral
+ * word leaves a specific one as it is.
+ */
+export function refinedBy(
+  stored: Relationship,
+  added: Relationship
+): Pick<Relationship, 'type' | 'label' | 'reverseLabel'> | null {
+  const refine = (viewerId: string): string | null => {
+    const before = connectionFor(stored, viewerId);
+    const after = connectionFor(added, viewerId);
+    if (!before || !after || before.otherId !== after.otherId) {
+      return null;
+    }
+    const choice = RELATION_CHOICES.find(({ words }) => words.includes(before.role.toLowerCase()));
+    if (!choice?.words.includes(after.role.toLowerCase())) {
+      return null;
+    }
+    return after.role === choice.name ? before.role : after.role;
+  };
+  // `label` is what `fromId` is to `toId`, so it's what `toId` sees.
+  const word = refine(stored.toId);
+  const reverseWord = refine(stored.fromId);
+  return word && reverseWord ? relationFromWords(word, reverseWord) : null;
+}

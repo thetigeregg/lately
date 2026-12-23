@@ -1,7 +1,9 @@
 import {
   connectionFor,
   isSameRelationship,
+  RELATION_CHOICES,
   relationFromWord,
+  relationFromWords,
   type Relationship,
 } from './relationship';
 
@@ -42,6 +44,22 @@ describe('isSameRelationship', () => {
     expect(isSameRelationship(relationship({}), relationship({ type: 'parent' }))).toBe(false);
     expect(isSameRelationship(relationship({}), relationship({ type: 'friend' }))).toBe(false);
     expect(isSameRelationship(relationship({}), relationship({ fromId: 'dave' }))).toBe(false);
+  });
+});
+
+describe('RELATION_CHOICES', () => {
+  it('are stored so that both sides read as chosen, neutral ones as known types', () => {
+    for (const { words, reverseWords } of RELATION_CHOICES) {
+      for (const word of words) {
+        for (const reverse of reverseWords) {
+          const stored = relationship({ ...relationFromWords(word, reverse) });
+          expect(connectionFor(stored, 'sam')?.role).toBe(word);
+          expect(connectionFor(stored, 'leo')?.role).toBe(reverse);
+        }
+      }
+    }
+    expect(relationFromWords('parent', 'child').type).toBe('parent');
+    expect(relationFromWords('mother', 'child').type).toBe('custom');
   });
 });
 

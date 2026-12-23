@@ -13,6 +13,7 @@ import {
   ME_ID,
   connectionFor,
   isSameRelationship,
+  refinedBy,
   type Relationship,
 } from '../core/models/relationship';
 
@@ -91,15 +92,18 @@ export class PeopleService {
 
   /** Their name, with who they are to someone else for context people: "Leo, Nina's child". */
   describe(person: Person): string {
-    if (person.kind === 'keepInTouch') {
-      return person.name;
-    }
+    const who = person.kind === 'context' ? this.whoIs(person) : '';
+    return who ? `${person.name}, ${who}` : person.name;
+  }
+
+  /** Who they are to the first person they're connected to, such as "Nina's child", or empty. */
+  whoIs(person: Person): string {
     const link = this.connectionsOf(person.id).find((connection) => connection.person);
     const role =
       link?.person &&
       this.connectionsOf(link.person.id).find((c) => c.relationshipId === link.relationshipId)
         ?.role;
-    return link && role ? `${person.name}, ${link.name}'s ${role}` : person.name;
+    return link && role ? `${link.name}'s ${role}` : '';
   }
 
   /** What's going on with them, then with the people connected to them. */
@@ -292,11 +296,23 @@ export class PeopleService {
     this.groups.forgetPerson(id);
   }
 
-  /** Does nothing if the same connection exists, whichever way round it was entered. */
+  /**
+   * Does nothing if the same connection exists, whichever way round it was
+   * entered. A more specific word, such as "brother" for a sibling, updates it.
+   */
   async connect(details: NewRelationship): Promise<void> {
     const relationship = createRelationship(details);
     if (this.relationships().some((other) => isSameRelationship(relationship, other))) {
       return;
+    }
+    for (const stored of this.relationships()) {
+      const words = refinedBy(stored, relationship);
+      if (words) {
+        const refined = { ...stored, ...words };
+        await this.storage.putRelationship(refined);
+        this.relationships.update((all) => all.map((r) => (r.id === stored.id ? refined : r)));
+        return;
+      }
     }
     await this.storage.putRelationship(relationship);
     this.relationships.update((all) => [...all, relationship]);

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   ActionSheetController,
@@ -30,7 +31,7 @@ import { describeLastCaughtUp } from '../journal/last-caught-up';
 import { JournalService } from '../journal/journal.service';
 import { PeopleService } from './people.service';
 
-/** People to keep in touch with; searching covers everyone. */
+/** Groups, people to keep in touch with, and then those who are context only. */
 @Component({
   selector: 'app-people',
   templateUrl: 'people.page.html',
@@ -51,6 +52,7 @@ import { PeopleService } from './people.service';
     IonSearchbar,
     IonTitle,
     IonToolbar,
+    NgTemplateOutlet,
     RouterLink,
   ],
 })
@@ -63,20 +65,18 @@ export class PeoplePage {
 
   readonly query = signal('');
   readonly searching = computed(() => this.query().trim().length > 0);
-  readonly shown = computed(() =>
-    this.searching() ? this.people.search(this.query()) : this.people.keepInTouch()
-  );
+  private readonly found = computed(() => this.people.search(this.query()));
+  readonly shown = computed(() => this.found().filter(({ kind }) => kind === 'keepInTouch'));
+  readonly shownContext = computed(() => this.found().filter(({ kind }) => kind === 'context'));
   readonly shownGroups = computed(() =>
     this.groups.groups().filter(({ name }) => searchable(name).includes(searchable(this.query())))
   );
-  readonly contextCount = computed(
-    () => this.people.people().length - this.people.keepInTouch().length
-  );
 
-  /** When you last caught up, and the next dated thing in their life. */
-  summaryOf(person: Person): { last: string; next: string } {
+  /** Who someone context only is, when you last caught up, and the next dated thing in their life. */
+  summaryOf(person: Person): { who: string; last: string; next: string } {
     const last = this.people.lastCaughtUpWith(person);
     return {
+      who: person.kind === 'context' ? this.people.whoIs(person) : '',
       last: last || person.kind === 'keepInTouch' ? describeLastCaughtUp(last) : '',
       next: this.nextFor(person.id),
     };

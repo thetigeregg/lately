@@ -42,7 +42,7 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - A context person needs only a name; a connection to someone is encouraged.
 - They can be created while writing a note about someone else.
 - Anyone can be switched between types at any time without losing data.
-- Context people stay out of the main list, but appear in search and on connected people's pages.
+- Context people come last in the People list, under their own heading, and appear on connected people's pages.
 
 **Person details** (all optional except name): birthday, where they live, time zone, and lasting facts such as gift ideas, allergies, or touchy subjects.
 
@@ -50,7 +50,7 @@ The time zone is picked from a list, which starts from where they live. If it is
 
 ## Relationships
 
-- People can be connected to me and to each other: spouse, parent, child, sibling, friend, coworker, or a custom label.
+- People can be connected to me and to each other: spouse, partner, parent, child, sibling, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, friend, coworker, or a custom label. For family, a second list offers words such as brother or sister, with the neutral one first. Entering a more specific word later updates the connection.
 - A relationship appears on both people's pages, worded correctly for each side.
 - Threads from connected people can appear in a recap: "Ask how Dave's baby is doing."
 - Someone I only follow through others, such as a cousin I ask my parents about, is context only and connected to them. Once I've caught up with any of those people, Today stops asking about that news, though it stays on their pages.
@@ -97,7 +97,7 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 ## Screens
 
 1. **Today:** who to reach out to and why, plus upcoming dates.
-2. **People:** groups, the keep-in-touch list and search across everyone.
+2. **People:** groups, the keep-in-touch list, context-only people, and search across everyone.
 3. **Person:** recap, open threads, connections, facts, and history.
 4. **Visit:** a recap for seeing several people at once, in a group or not. What they share comes first, then each person's news, my promises, and what's good to know. The choice isn't stored. Logging starts with everyone there.
 5. **Capture:** reachable from anywhere.
