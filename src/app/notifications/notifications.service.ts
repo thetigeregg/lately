@@ -99,29 +99,31 @@ export class NotificationsService {
 
   private async reschedule(): Promise<void> {
     const settings = this.settings.settings();
-    const wanted = [settings.nudges, settings.birthdays, settings.news, settings.promises].some(
-      ({ enabled }) => enabled
+    const planned = planNotifications(
+      this.people.reminderContexts(),
+      this.people.people(),
+      this.people.datedThreads(),
+      settings,
+      new Date()
     );
+    // Times I chose myself are planned with everything off in Settings too.
+    const wanted =
+      planned.length > 0 ||
+      [settings.nudges, settings.birthdays, settings.news, settings.promises].some(
+        ({ enabled }) => enabled
+      );
     const { display } = await LocalNotifications.checkPermissions();
     // Turned on without being asked yet: restored from another phone's backup.
     const allowed =
       display === 'granted' ||
       (wanted && display.startsWith('prompt') && (await this.requestPermission()));
-    const planned = allowed
-      ? planNotifications(
-          this.people.reminderContexts(),
-          this.people.people(),
-          this.people.datedThreads(),
-          settings,
-          new Date()
-        )
-      : [];
+    const sending = allowed ? planned : [];
 
     // Reusing IDs replaces the old plan in place, so an interruption can't
     // leave nothing scheduled.
-    if (planned.length > 0) {
+    if (sending.length > 0) {
       await LocalNotifications.schedule({
-        notifications: planned.map(({ at, text, url }, index) => ({
+        notifications: sending.map(({ at, text, url }, index) => ({
           id: index + 1,
           // Without a title, iOS shows the app's name.
           title: '',
@@ -142,7 +144,7 @@ export class NotificationsService {
       });
     }
     const { notifications } = await LocalNotifications.getPending();
-    const stale = notifications.filter(({ id }) => id > planned.length);
+    const stale = notifications.filter(({ id }) => id > sending.length);
     if (stale.length > 0) {
       await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
     }

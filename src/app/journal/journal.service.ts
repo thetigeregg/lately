@@ -77,13 +77,15 @@ export class JournalService {
   /** Changes a thread; `change.title` must not be blank. */
   async updateThread(
     id: string,
-    change: Partial<Pick<Thread, 'kind' | 'title' | 'day' | 'updates' | 'resolvedOn'>>
+    change: Partial<
+      Pick<Thread, 'kind' | 'title' | 'day' | 'remindTime' | 'remindDay' | 'updates' | 'resolvedOn'>
+    >
   ): Promise<void> {
     const existing = this.findThread(id);
     if (!existing) {
       throw new Error('This thread no longer exists.');
     }
-    const merged = { ...existing, ...change };
+    const merged = tidyReminder({ ...existing, ...change });
     const thread = { ...merged, title: threadTitle(merged.title), updatedAt: now() };
     await this.storage.putThread(thread);
     this.threads.update((all) => all.map((other) => (other.id === id ? thread : other)));
@@ -209,10 +211,20 @@ function threadTitle(title: string): string {
   return trimmed;
 }
 
+/** Keeps a reminder only with a date and time, and its day only if it's another one. */
+function tidyReminder<T extends ThreadDetails>(thread: T): T {
+  const { remindTime, remindDay, ...rest } = thread;
+  const reminder =
+    rest.day && remindTime
+      ? { remindTime, ...(remindDay && remindDay !== rest.day ? { remindDay } : {}) }
+      : {};
+  return { ...rest, ...reminder } as T;
+}
+
 function createThread(details: ThreadDetails): Thread {
   const at = now();
   return {
-    ...details,
+    ...tidyReminder(details),
     title: threadTitle(details.title),
     id: crypto.randomUUID(),
     updates: [],

@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import type { Group, GroupDetails } from '../core/models/group';
+import type { ReminderChange } from '../core/models/person';
 import { byId } from '../core/utils/by-id.util';
 import { JournalService } from '../journal/journal.service';
 
@@ -60,10 +61,7 @@ export class GroupsService {
   }
 
   /** Snoozes or skips a group on Today. */
-  async setReminder(
-    id: string,
-    change: Partial<Pick<Group, 'snoozedUntil' | 'skippedOn'>>
-  ): Promise<void> {
+  async setReminder(id: string, change: ReminderChange): Promise<void> {
     await this.change(id, change);
   }
 

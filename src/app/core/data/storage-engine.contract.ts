@@ -137,7 +137,13 @@ export function describeStorageEngineContract(
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-01T00:00:00.000Z',
         };
-        const updated = { ...thread, updates: [{ day: '2026-02-01', text: 'Started' }] };
+        const updated = {
+          ...thread,
+          day: '2026-02-03',
+          remindTime: '16:00',
+          remindDay: '2026-02-02',
+          updates: [{ day: '2026-02-01', text: 'Started' }],
+        };
         await engine.putThread(thread);
         await engine.putThread(updated);
         expect(await engine.listThreads()).toEqual([updated]);

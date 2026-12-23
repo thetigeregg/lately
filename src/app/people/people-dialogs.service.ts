@@ -2,12 +2,16 @@ import { Injectable, inject } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { newPersonDetails, type PersonKind } from '../core/models/person';
 import { RELATION_CHOICES, relationFromWord, relationFromWords } from '../core/models/relationship';
+import { hasPassed, toDay, toTime } from '../core/utils/day.util';
+import type { ReminderTime } from '../core/models/journal';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PeopleService } from './people.service';
 
 @Injectable({ providedIn: 'root' })
 export class PeopleDialogsService {
   private readonly alerts = inject(AlertController);
   private readonly people = inject(PeopleService);
+  private readonly notifications = inject(NotificationsService);
 
   confirm(header: string, message: string, action: string): Promise<boolean> {
     return this.present(header, message, [
@@ -18,6 +22,53 @@ export class PeopleDialogsService {
 
   async tell(header: string, message: string): Promise<void> {
     await this.present(header, message, [{ text: 'OK', role: 'cancel' }]);
+  }
+
+  /** Before saving a reminder at a chosen time: asks to send notifications, or says they're off. */
+  async allowReminder(): Promise<void> {
+    const allowed = await this.notifications.requestPermission().catch((error: unknown) => {
+      console.error(error);
+      return false;
+    });
+    if (!allowed) {
+      await this.tell(
+        'Notifications are off',
+        "This will be saved, but you won't be reminded until you turn on notifications for Lately in the iPhone Settings app."
+      );
+    }
+  }
+
+  /** Asks for a day and time still to come, starting from `suggested`. Null if canceled. */
+  async askWhen(header: string, suggested: ReminderTime): Promise<ReminderTime | null> {
+    const now = new Date();
+    const alert = await this.alerts.create({
+      header,
+      inputs: [
+        {
+          name: 'when',
+          type: 'datetime-local',
+          value: `${suggested.day}T${suggested.time}`,
+          min: `${toDay(now)}T${toTime(now)}`,
+          attributes: { 'aria-label': 'Day and time' },
+        },
+      ],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Remind me', role: 'choose' },
+      ],
+    });
+    await alert.present();
+    const { role, data } = await alert.onDidDismiss<{ values: { when: string } }>();
+    if (role !== 'choose') {
+      return null;
+    }
+    const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(data?.values.when ?? '');
+    const when = match && { day: match[1], time: match[2] };
+    if (!when || hasPassed(when)) {
+      await this.tell('No reminder set', "Choose a day and time that's still to come.");
+      return null;
+    }
+    return when;
   }
 
   /** Runs something and says so, under `failure`, if it didn't work. Returns whether it did. */

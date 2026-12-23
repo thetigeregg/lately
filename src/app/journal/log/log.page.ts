@@ -31,9 +31,9 @@ import {
   IonToolbar,
   NavController,
 } from '@ionic/angular';
-import type { InteractionDetails, ThreadDetails } from '../../core/models/journal';
+import { reminderOf, type InteractionDetails, type ThreadDetails } from '../../core/models/journal';
 import type { ContactMethod } from '../../core/models/person';
-import { formatDay, today } from '../../core/utils/day.util';
+import { formatDay, hasPassed, today } from '../../core/utils/day.util';
 import { searchable } from '../../core/utils/text.util';
 import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
@@ -236,6 +236,11 @@ export class LogPage {
     );
   }
 
+  reminderPassed(thread: ThreadDetails): boolean {
+    const reminder = reminderOf(thread);
+    return reminder !== null && hasPassed(reminder);
+  }
+
   removeThread(index: number): void {
     this.threads.update((threads) => threads.filter((_, i) => i !== index));
   }
@@ -375,6 +380,9 @@ export class LogPage {
     this.saving.set(true);
     const id = this.interactionId();
     const { details, threads } = this.state();
+    if (threads.some((thread) => reminderOf(thread) && !this.reminderPassed(thread))) {
+      await this.dialogs.allowReminder();
+    }
     const saved = await this.dialogs.attempt(() =>
       this.journal.saveInteraction(details, threads, id)
     );

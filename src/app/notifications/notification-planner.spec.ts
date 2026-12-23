@@ -220,3 +220,112 @@ describe('planNotifications for dated news', () => {
     expect(planned.length).toBeLessThanOrEqual(64);
   });
 });
+
+describe('planNotifications at times I chose', () => {
+  const thread = (change: Partial<DatedThread>): DatedThread => ({
+    kind: 'mine',
+    name: 'Nina',
+    url: '/nina',
+    day: '2027-03-04',
+    heardOn: '',
+    reminder: { day: '2027-03-04', time: '16:00' },
+    ...change,
+  });
+  const allOn: UserSettings = {
+    ...DEFAULT_SETTINGS,
+    news: { enabled: true, time: '09:00', when: 'dayOf' },
+    promises: { enabled: true, time: '09:00' },
+  };
+
+  it('uses the chosen time instead of the settings, on or off', () => {
+    const expected = [
+      {
+        at: new Date(2027, 2, 4, 16),
+        text: 'Something for you to do today, for Nina',
+        url: '/nina',
+      },
+    ];
+    expect(planNotifications([], [], [thread({})], DEFAULT_SETTINGS, NOW)).toEqual(expected);
+    expect(planNotifications([], [], [thread({})], allOn, NOW)).toEqual(expected);
+  });
+
+  it('sends each time separately, but the same one once', () => {
+    const items = [
+      thread({}),
+      thread({}),
+      thread({ reminder: { day: '2027-03-04', time: '18:00' } }),
+      thread({ reminder: null }),
+    ];
+    const hours = planNotifications([], [], items, allOn, NOW).map(({ at }) => at.getHours());
+    expect(hours).toEqual([9, 16, 18]);
+  });
+
+  it('fits the words to the day, even after catching up', () => {
+    const texts = (kind: DatedThread['kind']): string[] =>
+      ['2027-03-03', '2027-03-04', '2027-03-05'].map((day) => {
+        const item = thread({ kind, heardOn: '2027-03-04', reminder: { day, time: '19:00' } });
+        return planNotifications([], [], [item], DEFAULT_SETTINGS, NOW)[0].text;
+      });
+    expect(texts('theirs')).toEqual([
+      "Something's coming up for Nina",
+      "Something's happening today for Nina",
+      'Ask how things went for Nina',
+    ]);
+    expect(texts('mine')).toEqual([
+      'Something for you to do, for Nina',
+      'Something for you to do today, for Nina',
+      'Something for you to do, for Nina',
+    ]);
+  });
+
+  it('leaves out a time that has passed', () => {
+    const item = thread({ day: '2027-03-01', reminder: { day: '2027-03-01', time: '11:59' } });
+    expect(planNotifications([], [], [item], DEFAULT_SETTINGS, NOW)).toEqual([]);
+  });
+
+  describe('for a snooze', () => {
+    const snoozed: Partial<Person> = {
+      snoozedUntil: '2027-03-07',
+      snoozeReminder: { time: '15:00', setOn: '2027-03-01' },
+    };
+
+    it('reminds then with reminders off, unless paused or caught up since', () => {
+      expect(plan([person('Theo', snoozed)], DEFAULT_SETTINGS)).toEqual([
+        {
+          at: new Date(2027, 2, 7, 15),
+          text: 'Time to catch up with Theo',
+          url: '/tabs/people/theo',
+        },
+      ]);
+      const quiet = [
+        { ...snoozed, paused: true },
+        { ...snoozed, estimatedCatchUp: '2027-03-01' },
+        { ...snoozed, snoozeReminder: null },
+        { ...snoozed, snoozedUntil: '2027-02-28' },
+      ];
+      for (const change of quiet) {
+        expect(plan([person('Theo', change)], DEFAULT_SETTINGS)).toEqual([]);
+      }
+    });
+
+    it('opens the group for a group', () => {
+      const context = {
+        kind: 'group' as const,
+        target: person('Riveras', snoozed),
+        last: null,
+        waitingFor: '',
+        news: [],
+      };
+      expect(planNotifications([context], [], [], DEFAULT_SETTINGS, NOW)[0].url).toBe(
+        '/tabs/people/group/riveras'
+      );
+    });
+
+    it('keeps them out of regular reminders until that time', () => {
+      const nudgesAt = (time: string): PlannedNotification[] =>
+        plan([person('Theo', snoozed)], settings({ enabled: true, weekdays: [0], time }));
+      expect(nudgesAt('14:00')[0].at).toEqual(new Date(2027, 2, 14, 14));
+      expect(nudgesAt('18:00')[0].at).toEqual(new Date(2027, 2, 7, 18));
+    });
+  });
+});

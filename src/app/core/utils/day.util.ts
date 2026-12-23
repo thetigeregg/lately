@@ -24,6 +24,18 @@ export function toDay(date: Date): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Local 24-hour `HH:mm`. */
+export function toTime(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Whether it's too late for something at a local day and time. */
+export function hasPassed({ day, time }: { day: string; time: string }): boolean {
+  const now = new Date();
+  return `${day} ${time}` <= `${toDay(now)} ${toTime(now)}`;
+}
+
 /** Changes when the day does, so that whatever showed the old one updates. */
 const shownDay = signal(toDay(new Date()));
 

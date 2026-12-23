@@ -10,7 +10,13 @@ import type { NewsItem, ReminderContext } from '../today/today-planner';
 import type { DatedThread } from '../notifications/notification-planner';
 import { LogDraftService } from '../journal/log-draft.service';
 import { JournalService } from '../journal/journal.service';
-import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
+import {
+  newPersonDetails,
+  type Person,
+  type PersonDetails,
+  type ReminderChange,
+} from '../core/models/person';
+import { reminderOf } from '../core/models/journal';
 import {
   ME_ID,
   connectionFor,
@@ -79,9 +85,10 @@ export class PeopleService {
   /** News and promises with a date, for reminders. Like Today, it leaves out whoever is paused. */
   readonly datedThreads = computed((): DatedThread[] => {
     const datedOf = (id: string, name: string, url: string, heardOn: string): DatedThread[] =>
-      this.journal
-        .openThreads(id)
-        .flatMap(({ kind, day }) => (day ? [{ kind, name, url, day, heardOn }] : []));
+      this.journal.openThreads(id).flatMap((thread) => {
+        const { kind, day } = thread;
+        return day ? [{ kind, name, url, day, heardOn, reminder: reminderOf(thread) }] : [];
+      });
     /** Hearing from any member is enough for the group's own news. */
     const heardFromGroup = (group: Group): string =>
       this.lastCaughtUpWithGroup({ ...group, catchUpWith: 'anyone' }).last?.day ?? '';
@@ -268,10 +275,7 @@ export class PeopleService {
   }
 
   /** Snoozes or skips someone on Today. */
-  async setReminder(
-    id: string,
-    change: Partial<Pick<Person, 'snoozedUntil' | 'skippedOn'>>
-  ): Promise<void> {
+  async setReminder(id: string, change: ReminderChange): Promise<void> {
     await this.change(id, change);
   }
 

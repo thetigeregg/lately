@@ -1,4 +1,4 @@
-import type { ThreadKind } from '../core/models/journal';
+import type { ReminderTime, ThreadKind } from '../core/models/journal';
 import type { Person } from '../core/models/person';
 import type { UserSettings } from '../core/models/settings';
 import { toDay } from '../core/utils/day.util';
@@ -28,6 +28,8 @@ export interface DatedThread {
   day: string;
   /** The last day I could have heard news about them, or empty. */
   heardOn: string;
+  /** When I chose to be reminded of it, instead of by the settings. */
+  reminder?: ReminderTime | null;
 }
 
 /**
@@ -42,13 +44,16 @@ export function planNotifications(
   now: Date
 ): PlannedNotification[] {
   const earliest = new Date(now.getTime() + MIN_LEAD_MS);
+  const bySettings = threads.filter(({ reminder }) => !reminder);
   return [
     ...planNudges(contexts, settings.nudges, earliest),
-    // Birthdays, news and promises share what's left, soonest first.
+    // The rest share what's left, soonest first.
     ...[
       ...planBirthdays(people, settings.birthdays, earliest),
-      ...planNews(threads, settings.news, earliest),
-      ...planPromises(threads, settings.promises, earliest),
+      ...planNews(bySettings, settings.news, earliest),
+      ...planPromises(bySettings, settings.promises, earliest),
+      ...planChosen(threads, earliest),
+      ...planSnoozes(contexts, earliest),
     ]
       .sort((a, b) => a.at.getTime() - b.at.getTime())
       .slice(0, MAX_DATED),
@@ -74,7 +79,7 @@ function planNudges(
       planned.push({ at, text: 'Open Lately to keep reminders going', url: '/tabs/today' });
       break;
     }
-    const names = suggestPeople(contexts, toDay(at))
+    const names = suggestPeople(contexts, toDay(at), time)
       .slice(0, maxPeople)
       .map(({ target }) => target.name);
     if (names.length > 0) {
@@ -99,12 +104,10 @@ function planBirthdays(
     if (!person.birthday || !wanted) {
       return [];
     }
-    const [year, month, date] = nextBirthday(person.birthday, toDay(from))
-      .day.split('-')
-      .map(Number);
+    const { day } = nextBirthday(person.birthday, toDay(from));
     return [
       {
-        at: atTime(new Date(year, month - 1, date), 0, time),
+        at: atTime(startOf(day), 0, time),
         text: `It's ${person.name}'s birthday`,
         url: `/tabs/people/${person.id}`,
       },
@@ -151,6 +154,46 @@ function planPromises(
   );
 }
 
+/** At the times I chose, whatever the settings and even if I've caught up since. */
+function planChosen(threads: readonly DatedThread[], earliest: Date): PlannedNotification[] {
+  const planned = new Map<string, PlannedNotification>();
+  for (const { kind, name, url, day, reminder } of threads) {
+    if (!reminder) {
+      continue;
+    }
+    const at = atTime(startOf(reminder.day), 0, reminder.time);
+    if (at >= earliest) {
+      const text = chosenText(kind, name, day, reminder.day);
+      // Two for the same person at once would look the same.
+      planned.set(`${String(at.getTime())} ${url} ${text}`, { at, text, url });
+    }
+  }
+  return [...planned.values()];
+}
+
+function chosenText(kind: ThreadKind, name: string, day: string, remindDay: string): string {
+  if (kind === 'mine') {
+    return `Something for you to do${remindDay === day ? ' today' : ''}, for ${name}`;
+  }
+  if (remindDay === day) {
+    return `Something's happening today for ${name}`;
+  }
+  return remindDay < day ? `Something's coming up for ${name}` : `Ask how things went for ${name}`;
+}
+
+/** For whoever I snoozed until a time I chose, unless I've caught up since. */
+function planSnoozes(contexts: readonly ReminderContext[], earliest: Date): PlannedNotification[] {
+  return contexts.flatMap(({ kind, target, last }) => {
+    const { id, name, paused, snoozedUntil, snoozeReminder } = target;
+    if (paused || !snoozedUntil || !snoozeReminder || (last?.day ?? '') >= snoozeReminder.setOn) {
+      return [];
+    }
+    const at = atTime(startOf(snoozedUntil), 0, snoozeReminder.time);
+    const url = kind === 'group' ? `/tabs/people/group/${id}` : `/tabs/people/${id}`;
+    return at >= earliest ? [{ at, text: `Time to catch up with ${name}`, url }] : [];
+  });
+}
+
 function planOncePerDay(
   threads: readonly DatedThread[],
   daysAfter: number,
@@ -160,13 +203,18 @@ function planOncePerDay(
 ): PlannedNotification[] {
   const planned = new Map<string, PlannedNotification>();
   for (const { name, url, day } of threads) {
-    const [year, month, date] = day.split('-').map(Number);
-    const at = atTime(new Date(year, month - 1, date), daysAfter, time);
+    const at = atTime(startOf(day), daysAfter, time);
     if (at >= earliest) {
       planned.set(`${day} ${url}`, { at, text: textFor(name), url });
     }
   }
   return [...planned.values()];
+}
+
+/** Local midnight on a `YYYY-MM-DD`. */
+function startOf(day: string): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date);
 }
 
 /** `HH:mm` local time, `days` after `date`. */

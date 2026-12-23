@@ -20,7 +20,7 @@ export interface NewsItem {
 /** What a person and a group have in common for reminders. */
 export type ReminderTarget = Pick<
   Person,
-  'id' | 'name' | 'rhythmDays' | 'paused' | 'snoozedUntil' | 'skippedOn'
+  'id' | 'name' | 'rhythmDays' | 'paused' | 'snoozedUntil' | 'snoozeReminder' | 'skippedOn'
 >;
 
 export interface ReminderContext {
@@ -39,14 +39,18 @@ export interface Suggestion {
 }
 
 /**
- * Who to reach out to on `day`, most pressing first: those something just
+ * Who to reach out to on `day` at `time` (`HH:mm`), most pressing first: those something just
  * happened to, then those most overdue for their rhythm, then those with no
  * known catch-up. Skipping someone restarts their rhythm.
  */
-export function suggestPeople(contexts: readonly ReminderContext[], day: string): Suggestion[] {
+export function suggestPeople(
+  contexts: readonly ReminderContext[],
+  day: string,
+  time = '23:59'
+): Suggestion[] {
   return contexts
     .flatMap((context) => {
-      const ranked = rank(context, day);
+      const ranked = rank(context, day, time);
       return ranked ? [ranked] : [];
     })
     .sort((a, b) => b.rank - a.rank || a.target.name.localeCompare(b.target.name))
@@ -55,9 +59,10 @@ export function suggestPeople(contexts: readonly ReminderContext[], day: string)
 
 function rank(
   { kind, target, last, waitingFor, news }: ReminderContext,
-  day: string
+  day: string,
+  time: string
 ): (Suggestion & { rank: number }) | null {
-  if (target.paused || (target.snoozedUntil && target.snoozedUntil > day)) {
+  if (target.paused || isSnoozed(target, day, time)) {
     return null;
   }
 
@@ -81,6 +86,17 @@ function rank(
   );
   reasons.push(describeLastCaughtUp(last, day, waitingFor));
   return { kind, target, reasons, rank: (happened.length > 0 ? 1_000_000 : 0) + overdue };
+}
+
+function isSnoozed(
+  { snoozedUntil, snoozeReminder }: ReminderTarget,
+  day: string,
+  time: string
+): boolean {
+  return (
+    snoozedUntil !== null &&
+    (snoozedUntil > day || (snoozedUntil === day && (snoozeReminder?.time ?? '') > time))
+  );
 }
 
 /** The next time a birthday (`YYYY-MM-DD` or `--MM-DD`) comes around, on or after `day`. */
