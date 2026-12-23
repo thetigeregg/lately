@@ -117,14 +117,16 @@ export class PeopleService {
         return [];
       }
       seen.add(person.id);
-      return newsOf(person.id, `${person.name} (${role})`, this.lastHeardAbout(person));
+      const heardOn = person.kind === 'context' ? this.lastHeardAbout(person) : talkedOn;
+      return newsOf(person.id, `${person.name} (${role})`, heardOn);
     });
     return [...newsOf(personId, '', talkedOn), ...connected];
   }
 
   /**
-   * The last catch-up with them or anyone connected to them, or empty. News of
-   * a cousin could have come up with either parent, so it's asked about once.
+   * For someone only followed through others: the last catch-up with them or
+   * anyone connected to them, or empty. News of a cousin could have come up
+   * with either parent, so it's asked about once.
    */
   private lastHeardAbout(person: Person): string {
     return [person, ...this.connectionsOf(person.id).flatMap(({ person }) => person ?? [])]

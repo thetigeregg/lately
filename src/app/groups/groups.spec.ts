@@ -298,6 +298,19 @@ describe('groups', () => {
     // News of their own still waits for them.
     await journal.addThread({ personId: dad.id, kind: 'theirs', title: 'Trip', day: day(2) });
     expect(asked()).toEqual(['Dad: Trip was 2 days ago']);
+    // Even if someone else he knows was heard from.
+    const carl = await people.add(newPersonDetails('Carl', 'keepInTouch'));
+    for (const other of [mom, carl]) {
+      await people.connect({
+        fromId: dad.id,
+        toId: other.id,
+        type: 'friend',
+        label: '',
+        reverseLabel: '',
+      });
+    }
+    await log([carl.id], day(1));
+    expect(asked()).toEqual(['Dad: Trip was 2 days ago']);
   });
 
   it('take their own threads with them, but not those of their members', async () => {
