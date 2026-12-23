@@ -44,7 +44,7 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - Anyone can be switched between types at any time without losing data.
 - Context people stay out of the main list, but appear in search and on connected people's pages.
 
-**Person details** (all optional except name): birthday, location/time zone, preferred way to connect, and lasting facts such as gift ideas, allergies, or touchy subjects.
+**Person details** (all optional except name): birthday, location/time zone, and lasting facts such as gift ideas, allergies, or touchy subjects.
 
 ## Relationships
 

@@ -27,7 +27,7 @@ import {
   IonToolbar,
   NavController,
 } from '@ionic/angular';
-import { newPersonDetails, type ContactMethod, type PersonDetails } from '../../core/models/person';
+import { newPersonDetails, type PersonDetails } from '../../core/models/person';
 import { relativeDay, toDay } from '../../core/utils/day.util';
 import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
@@ -126,7 +126,6 @@ export class PersonFormPage implements OnInit {
   /** The saved birthday, if it has no year and hasn't been changed here. */
   readonly savedWithoutYear = signal<string | null>(null);
   readonly location = signal('');
-  readonly preferredContact = signal<ContactMethod | null>(null);
   readonly saving = signal(false);
   readonly canSave = computed(
     () =>
@@ -153,7 +152,6 @@ export class PersonFormPage implements OnInit {
     this.savedWithoutYear.set(this.yearUnknown() ? person.birthday : null);
     this.birthday.set(withPlaceholderYear(person.birthday ?? ''));
     this.location.set(person.location);
-    this.preferredContact.set(person.preferredContact);
   }
 
   changeBirthday(birthday: string): void {
@@ -221,7 +219,6 @@ export class PersonFormPage implements OnInit {
           : birthday
         : this.savedWithoutYear(),
       location: this.location().trim(),
-      preferredContact: this.preferredContact(),
     };
   }
 }

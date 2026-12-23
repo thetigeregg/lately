@@ -89,10 +89,6 @@ export class PersonPage {
       { label: 'Good to know', value: person.facts },
       { label: 'Birthday', value: person.birthday ? formatDay(person.birthday) : '' },
       { label: 'Lives in', value: person.location },
-      {
-        label: 'Prefers',
-        value: person.preferredContact ? CONTACT_METHOD_LABELS[person.preferredContact] : '',
-      },
     ].filter((detail) => detail.value);
   });
 
