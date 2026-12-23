@@ -311,6 +311,13 @@ describe('groups', () => {
     }
     await log([carl.id], day(1));
     expect(asked()).toEqual(['Dad: Trip was 2 days ago']);
+    // Carl's news can be asked of Dad, until it's heard from Carl himself.
+    await journal.addThread({ personId: carl.id, kind: 'theirs', title: 'Move', day: day(1) });
+    const carlsNews = (): string | undefined =>
+      people.newsAround(dad.id).find(({ thread }) => thread.title === 'Move')?.talkedOn;
+    expect(carlsNews()).toBe(day(1));
+    await log([carl.id], today());
+    expect(carlsNews()).toBe(today());
   });
 
   it('take their own threads with them, but not those of their members', async () => {

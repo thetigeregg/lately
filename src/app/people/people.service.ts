@@ -117,7 +117,10 @@ export class PeopleService {
         return [];
       }
       seen.add(person.id);
-      const heardOn = person.kind === 'context' ? this.lastHeardAbout(person) : talkedOn;
+      const heardOn =
+        person.kind === 'context'
+          ? this.lastHeardAbout(person)
+          : latest(talkedOn, this.lastCaughtUpWith(person)?.day ?? '');
       return newsOf(person.id, `${person.name} (${role})`, heardOn);
     });
     return [...newsOf(personId, '', talkedOn), ...connected];
