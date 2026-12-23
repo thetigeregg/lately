@@ -42,6 +42,13 @@ export function searchTimeZones(query: string): TimeZoneOption[] {
   return [...found.filter(inCity), ...found.filter((zone) => !inCity(zone))];
 }
 
+/** The part of a place such as "Alfama, Lisbon" that is a city in the list, or ''. */
+export function cityIn(place: string): string {
+  const cities = new Set(timeZones().map(({ city }) => searchable(city)));
+  const parts = place.split(',').map((part) => part.trim());
+  return parts.find((part) => cities.has(searchable(part))) ?? '';
+}
+
 /** "Lisbon" for `Europe/Lisbon`. */
 export function cityOf(timeZone: string): string {
   const city = timeZone.split('/').at(-1) ?? '';
@@ -54,6 +61,34 @@ function nameOf(timeZone: string): string {
       .formatToParts()
       .find(({ type }) => type === 'timeZoneName')?.value ?? ''
   );
+}
+
+interface Clocks {
+  shown: Intl.DateTimeFormat;
+  exact: Intl.DateTimeFormat;
+}
+
+/** Slow to create, and the list needs hundreds. */
+const clocks = new Map<string, Clocks>();
+
+function clocksFor(timeZone: string): Clocks {
+  let found = clocks.get(timeZone);
+  if (!found) {
+    found = {
+      shown: new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric', minute: '2-digit' }),
+      exact: new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+      }),
+    };
+    clocks.set(timeZone, found);
+  }
+  return found;
 }
 
 export interface TimeThere {
@@ -72,11 +107,7 @@ export function timeThere(timeZone: string | null, at = currentMinute()): TimeTh
   if (!timeZone || !ahead) {
     return null;
   }
-  const clock = new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(at);
+  const clock = clocksFor(timeZone).shown.format(at);
   const here = at.getHours() * 60 + at.getMinutes() + ahead;
   const day = here < 0 ? ' yesterday' : here >= 24 * 60 ? ' tomorrow' : '';
   return {
@@ -88,15 +119,7 @@ export function timeThere(timeZone: string | null, at = currentMinute()): TimeTh
 /** How far its clocks are ahead of the phone's, or null for an unknown zone. */
 function minutesAhead(timeZone: string, at: Date): number | null {
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-    }).formatToParts(at);
+    const parts = clocksFor(timeZone).exact.formatToParts(at);
     const part = (type: string): number =>
       Number(parts.find((other) => other.type === type)?.value);
     const there = Date.UTC(

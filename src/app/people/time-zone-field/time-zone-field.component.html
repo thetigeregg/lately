@@ -3,7 +3,7 @@
   <ion-note slot="end">{{ chosen() }}</ion-note>
 </ion-item>
 
-<ion-modal [isOpen]="choosing()" (didDismiss)="choosing.set(false)">
+<ion-modal [isOpen]="choosing()" (didDismiss)="closed()">
   <ng-template>
     <ion-header>
       <ion-toolbar>
@@ -33,7 +33,7 @@
               {{ option.city }}
               <p>{{ option.detail }}</p>
             </ion-label>
-            <ion-note slot="end">{{ timeIn(option.id) }}</ion-note>
+            <ion-note slot="end">{{ option.time }}</ion-note>
           </ion-item>
         } @empty {
           <p class="list-note">

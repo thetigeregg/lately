@@ -13,7 +13,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
-import { cityOf, searchTimeZones, timeThere } from '../../core/utils/time-zone.util';
+import { cityIn, cityOf, searchTimeZones, timeThere } from '../../core/utils/time-zone.util';
 
 /** Picks a time zone from a searchable list, starting from where someone lives. */
 @Component({
@@ -43,7 +43,16 @@ export class TimeZoneFieldComponent {
 
   readonly choosing = signal(false);
   readonly query = signal('');
-  readonly found = computed(() => (this.choosing() ? searchTimeZones(this.query()) : []));
+  /** Kept until the list has slid away, so it doesn't look empty meanwhile. */
+  readonly listed = signal(false);
+  readonly found = computed(() =>
+    this.listed()
+      ? searchTimeZones(this.query()).map((zone) => ({
+          ...zone,
+          time: timeThere(zone.id)?.time ?? 'Same as you',
+        }))
+      : []
+  );
   readonly chosen = computed(() => {
     const zone = this.zone();
     const there = timeThere(zone);
@@ -51,12 +60,8 @@ export class TimeZoneFieldComponent {
   });
 
   open(): void {
-    // The first part that is a city in the list, if any.
-    const known = this.place()
-      .split(',')
-      .map((part) => part.trim())
-      .find((part) => part && searchTimeZones(part).length > 0);
-    this.query.set(this.zone() ? '' : (known ?? ''));
+    this.query.set(this.zone() ? '' : cityIn(this.place()));
+    this.listed.set(true);
     this.choosing.set(true);
   }
 
@@ -65,7 +70,8 @@ export class TimeZoneFieldComponent {
     this.choosing.set(false);
   }
 
-  timeIn(zone: string): string {
-    return timeThere(zone)?.time ?? 'Same as you';
+  closed(): void {
+    this.choosing.set(false);
+    this.listed.set(false);
   }
 }
