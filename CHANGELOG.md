@@ -33,3 +33,6 @@
 ## v0.2.2 - 2026-12-23
 - 10d6c68 docs: describe Lately's own release bot (#4)
 
+## v0.2.3 - 2026-12-23
+- 77f8ea1 ci: check the iOS build steps and keep fastlane updated (#6)
+
