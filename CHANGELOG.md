@@ -45,3 +45,6 @@
 ## v0.4.0 - 2026-12-23
 - 15c1c74 feat(groups): add things going on with a whole group (#9)
 
+## v0.5.0 - 2026-12-23
+- 3935a1f feat(people): show what time it is where someone lives (#10)
+
