@@ -194,6 +194,8 @@ jobs:
   testflight:
     name: Build and Upload App PROD
     needs: release
+    # Holds the signing and upload secrets, as in the sister apps.
+    environment: production
     # Off until the one-time setup is done (docs/RELEASES.md).
     if: >-
       vars.TESTFLIGHT_ENABLED == 'true' && needs.release.outputs.release_sha != '' &&
