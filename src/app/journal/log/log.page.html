@@ -152,6 +152,33 @@
             (ngModelChange)="changeThread($index, { day: $event || null })"
           />
         </ion-item>
+        @if (thread.day) {
+          <ion-item>
+            <ion-input
+              label="Remind me at (optional)"
+              type="time"
+              class="ion-text-right"
+              [ngModel]="thread.remindTime ?? ''"
+              (ngModelChange)="changeThread($index, { remindTime: $event })"
+            />
+          </ion-item>
+          @if (thread.remindTime) {
+            <ion-item>
+              <ion-input
+                label="Remind me on"
+                type="date"
+                class="ion-text-right"
+                [ngModel]="thread.remindDay || thread.day"
+                (ngModelChange)="
+                  changeThread($index, { remindDay: $event === thread.day ? '' : $event })
+                "
+              />
+            </ion-item>
+          }
+          @if (reminderPassed(thread)) {
+            <p class="list-note">That time has passed, so you won't be reminded.</p>
+          }
+        }
       </ion-item-group>
     } @empty {
       <ion-item>

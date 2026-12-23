@@ -10,6 +10,14 @@ export const CONTACT_METHOD_LABELS: Record<ContactMethod, string> = {
   visit: 'Visit',
 };
 
+/** A reminder at the end of a snooze, on its `snoozedUntil` day. */
+export interface SnoozeReminder {
+  /** Local time of day, 24-hour `HH:mm`. */
+  time: string;
+  /** `YYYY-MM-DD` it was chosen. Catching up from then on makes it unnecessary. */
+  setOn: string;
+}
+
 export interface Person {
   id: string;
   name: string;
@@ -35,6 +43,8 @@ export interface Person {
   askWith: string[];
   /** `YYYY-MM-DD` they can be suggested again, or null. */
   snoozedUntil: string | null;
+  /** Set if I chose a time too; missing or null otherwise. */
+  snoozeReminder?: SnoozeReminder | null;
   /** `YYYY-MM-DD` of the last "skip this time", which restarts the rhythm. */
   skippedOn: string | null;
   /** Family suggestions I've hidden: who, and what they'd be to this person ("sibling"). */
@@ -46,8 +56,17 @@ export interface Person {
 /** What a person is created or edited with; the rest is filled in on save. */
 export type PersonDetails = Omit<
   Person,
-  'id' | 'snoozedUntil' | 'skippedOn' | 'notConnectedTo' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'snoozedUntil'
+  | 'snoozeReminder'
+  | 'skippedOn'
+  | 'notConnectedTo'
+  | 'createdAt'
+  | 'updatedAt'
 >;
+
+/** What "Not now" on Today changes, for a person or a group. */
+export type ReminderChange = Partial<Pick<Person, 'snoozedUntil' | 'snoozeReminder' | 'skippedOn'>>;
 
 const DEFAULT_RHYTHM_DAYS = 30;
 

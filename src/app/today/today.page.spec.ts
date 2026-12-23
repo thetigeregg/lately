@@ -8,6 +8,7 @@ import { timeThere } from '../core/utils/time-zone.util';
 import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { PeopleService } from '../people/people.service';
+import { suggestPeople } from './today-planner';
 import { TodayPage } from './today.page';
 
 const saved = (): Promise<void> => Promise.resolve();
@@ -31,6 +32,13 @@ function inDays(days: number): string {
   return toDay(date);
 }
 
+let alertResult: unknown;
+const alerts = {
+  create: vi.fn((_options: { header: string }) =>
+    Promise.resolve({ present: saved, onDidDismiss: () => Promise.resolve(alertResult) })
+  ),
+};
+
 describe('TodayPage', () => {
   let page: TodayPage;
   let people: PeopleService;
@@ -42,7 +50,7 @@ describe('TodayPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: STORAGE_ENGINE, useValue: storage },
-        { provide: AlertController, useValue: {} },
+        { provide: AlertController, useValue: alerts },
         { provide: ActionSheetController, useValue: sheets },
       ],
     });
@@ -139,6 +147,49 @@ describe('TodayPage', () => {
     await choose('Remind me in 3 days');
     expect(people.find(nina.id)?.snoozedUntil).toBe(inDays(3));
     expect(page.suggestions()).toEqual([]);
+  });
+
+  it('snoozes until a day and time I pick, then shows them again', async () => {
+    alertResult = { role: 'choose', data: { values: { when: `${inDays(2)}T15:30` } } };
+    await choose('Pick a day and time');
+    expect(people.find(nina.id)).toMatchObject({
+      snoozedUntil: inDays(2),
+      snoozeReminder: { time: '15:30', setOn: today() },
+    });
+    expect(page.suggestions()).toEqual([]);
+    const suggestedAt = (time: string): number =>
+      suggestPeople(people.reminderContexts(), inDays(2), time).length;
+    expect([suggestedAt('15:29'), suggestedAt('15:30')]).toEqual([0, 1]);
+  });
+
+  it('forgets the chosen time when snoozed or skipped another way', async () => {
+    for (const [button, change] of [
+      ['Remind me tomorrow', { snoozedUntil: inDays(1) }],
+      ['Skip this time', { skippedOn: today() }],
+    ] as const) {
+      const suggestion = page.suggestions()[0];
+      await people.setReminder(nina.id, { snoozeReminder: { time: '15:30', setOn: today() } });
+      sheets.create.mockClear();
+      await page.notNow(suggestion);
+      const { buttons } = sheets.create.mock.calls[0][0];
+      buttons.find(({ text }) => text === button)?.handler?.();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(people.find(nina.id)).toMatchObject({ ...change, snoozeReminder: null });
+      await people.setReminder(nina.id, { snoozedUntil: null, skippedOn: null });
+    }
+  });
+
+  it('changes nothing when canceled or the time has passed', async () => {
+    alertResult = { role: 'cancel' };
+    await choose('Pick a day and time');
+    expect(alerts.create).toHaveBeenCalledTimes(1);
+    for (const when of [`${inDays(-1)}T15:30`, '']) {
+      sheets.create.mockClear();
+      alertResult = { role: 'choose', data: { values: { when } } };
+      await choose('Pick a day and time');
+      expect(alerts.create.mock.lastCall?.[0].header).toBe('No reminder set');
+    }
+    expect(people.find(nina.id)?.snoozedUntil).toBeNull();
   });
 
   it('skips this time', async () => {

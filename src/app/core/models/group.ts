@@ -1,3 +1,5 @@
+import type { SnoozeReminder } from './person';
+
 /** Whether catching up with one member is enough, or it takes all of them. */
 export type CatchUpWith = 'anyone' | 'everyone';
 
@@ -14,6 +16,8 @@ export interface Group {
   paused: boolean;
   /** `YYYY-MM-DD` it can be suggested again, or null. */
   snoozedUntil: string | null;
+  /** Set if I chose a time too; missing or null otherwise. */
+  snoozeReminder?: SnoozeReminder | null;
   /** `YYYY-MM-DD` of the last "skip this time", which restarts the rhythm. */
   skippedOn: string | null;
   createdAt: string;

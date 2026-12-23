@@ -25,7 +25,14 @@ import { addIcons } from 'ionicons';
 import { create } from 'ionicons/icons';
 import { BackupService } from '../backup/backup.service';
 import type { Thread } from '../core/models/journal';
-import { daysBetween, relativeDay, toDay, today } from '../core/utils/day.util';
+import {
+  currentMinute,
+  daysBetween,
+  relativeDay,
+  toDay,
+  toTime,
+  today,
+} from '../core/utils/day.util';
 import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
@@ -84,7 +91,9 @@ export class TodayPage {
   readonly showAll = signal(false);
   readonly hasPeople = computed(() => this.people.keepInTouch().length > 0);
 
-  readonly suggestions = computed(() => suggestPeople(this.people.reminderContexts(), this.day()));
+  readonly suggestions = computed(() =>
+    suggestPeople(this.people.reminderContexts(), this.day(), toTime(currentMinute()))
+  );
   readonly shown = computed(() =>
     this.showAll() ? this.suggestions() : this.suggestions().slice(0, this.maxPeople())
   );
@@ -176,7 +185,25 @@ export class TodayPage {
       const until = new Date();
       until.setDate(until.getDate() + days);
       void this.dialogs.attempt(() =>
-        service.setReminder(target.id, { snoozedUntil: toDay(until) })
+        service.setReminder(target.id, { snoozedUntil: toDay(until), snoozeReminder: null })
+      );
+    };
+    const pickTime = async (): Promise<void> => {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const when = await this.dialogs.askWhen(`Remind me about ${target.name}`, {
+        day: toDay(tomorrow),
+        time: this.settings.settings().nudges.time,
+      });
+      if (!when) {
+        return;
+      }
+      await this.dialogs.allowReminder();
+      await this.dialogs.attempt(() =>
+        service.setReminder(target.id, {
+          snoozedUntil: when.day,
+          snoozeReminder: { time: when.time, setOn: today() },
+        })
       );
     };
     const sheet = await this.actionSheets.create({
@@ -186,9 +213,17 @@ export class TodayPage {
         { text: 'Remind me in 3 days', handler: snooze(3) },
         { text: 'Remind me in a week', handler: snooze(7) },
         {
+          text: 'Pick a day and time',
+          handler: () => {
+            void pickTime();
+          },
+        },
+        {
           text: 'Skip this time',
           handler: () => {
-            void this.dialogs.attempt(() => service.setReminder(target.id, { skippedOn: today() }));
+            void this.dialogs.attempt(() =>
+              service.setReminder(target.id, { skippedOn: today(), snoozeReminder: null })
+            );
           },
         },
         { text: 'Cancel', role: 'cancel' },

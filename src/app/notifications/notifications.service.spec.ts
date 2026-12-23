@@ -115,6 +115,23 @@ describe('NotificationsService', () => {
     expect(plugin.request).not.toHaveBeenCalled();
   });
 
+  it('sends a snooze I chose the time of with everything off in Settings', async () => {
+    await settings.update({ nudges: { enabled: false } });
+    const [nina] = people.people();
+    await people.setReminder(nina.id, {
+      snoozedUntil: '2999-01-01',
+      snoozeReminder: { time: '15:00', setOn: '2998-12-31' },
+    });
+    plugin.display = 'prompt';
+    plugin.request.mockResolvedValue({ display: 'granted' });
+    await service.refresh();
+    expect(lastScheduled()).toMatchObject([{ id: 1, body: 'Time to catch up with Nina' }]);
+
+    plugin.display = 'denied';
+    await service.refresh();
+    expect(service.problem()).toBe('blocked');
+  });
+
   it('reports a failure, and recovers on the next try', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     plugin.schedule.mockRejectedValueOnce(new Error('no'));

@@ -34,7 +34,31 @@
       <ion-item>
         <ion-input label="Date (optional)" type="date" class="ion-text-right" [(ngModel)]="day" />
       </ion-item>
+      @if (day()) {
+        <ion-item>
+          <ion-input
+            label="Remind me at (optional)"
+            type="time"
+            class="ion-text-right"
+            [(ngModel)]="remindTime"
+          />
+        </ion-item>
+        @if (remindTime()) {
+          <ion-item>
+            <ion-input
+              label="Remind me on"
+              type="date"
+              class="ion-text-right"
+              [ngModel]="remindDay() || day()"
+              (ngModelChange)="remindDay.set($event === day() ? '' : $event)"
+            />
+          </ion-item>
+        }
+      }
     </ion-list>
+    @if (reminderPassed()) {
+      <p class="list-note">That time has passed, so you won't be reminded.</p>
+    }
 
     @if (thread(); as thread) {
       <ion-list>

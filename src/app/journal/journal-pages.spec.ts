@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { STORAGE_ENGINE, type MetaEntry } from '../core/data/storage-engine';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { today } from '../core/utils/day.util';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PeopleService } from '../people/people.service';
 import { JournalService } from './journal.service';
 import { ClaudeService } from '../suggestions/claude.service';
@@ -396,5 +397,67 @@ describe('journal pages', () => {
     page.ionViewWillEnter();
     await page.suggest();
     expect(present).toHaveBeenCalledOnce();
+  });
+
+  describe('with a reminder time', () => {
+    const allow = vi.fn();
+
+    beforeEach(() => {
+      allow.mockReset().mockResolvedValue(true);
+      TestBed.inject(NotificationsService).requestPermission = allow;
+    });
+
+    it('keeps the time, and asks for permission only when it is new', async () => {
+      const page = await open(ThreadPage, { id: sam.id });
+      page.title.set('Call after the appointment');
+      page.mine.set(true);
+      page.day.set('2999-03-04');
+      page.remindTime.set('16:00');
+      expect(page.reminderPassed()).toBe(false);
+      await page.save();
+      const [thread] = journal.openThreads(sam.id);
+      expect(thread.remindTime).toBe('16:00');
+      expect(allow).toHaveBeenCalledTimes(1);
+      const reminder = (): unknown => people.datedThreads()[0].reminder;
+      expect(reminder()).toEqual({ day: '2999-03-04', time: '16:00' });
+
+      const again = await open(ThreadPage, { threadId: thread.id });
+      expect(again.remindTime()).toBe('16:00');
+      again.title.set('Call her');
+      await again.save();
+      expect(allow).toHaveBeenCalledTimes(1);
+      again.remindDay.set('2999-03-03');
+      await again.save();
+      expect(allow).toHaveBeenCalledTimes(2);
+      expect(reminder()).toEqual({ day: '2999-03-03', time: '16:00' });
+
+      again.day.set('');
+      await again.save();
+      const stored = journal.findThread(thread.id);
+      expect([stored?.remindTime, stored?.remindDay]).toEqual([undefined, undefined]);
+    });
+
+    it('still saves when notifications are off, and says so', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const create = vi.spyOn(alerts, 'create');
+      allow.mockRejectedValue(new Error('no'));
+      const page = await open(LogPage, { person: sam.id });
+      page.addThread();
+      page.changeThread(0, { title: 'Surgery', day: '2999-03-04', remindTime: '07:30' });
+      await page.save();
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ header: 'Notifications are off' })
+      );
+      expect(journal.openThreads(sam.id)).toMatchObject([{ remindTime: '07:30' }]);
+    });
+
+    it('says when the time has passed, and does not ask', async () => {
+      const page = await open(LogPage, { person: sam.id });
+      page.addThread();
+      page.changeThread(0, { title: 'Surgery', day: '2020-03-04', remindTime: '07:30' });
+      expect(page.reminderPassed(page.threads()[0])).toBe(true);
+      await page.save();
+      expect(allow).not.toHaveBeenCalled();
+    });
   });
 });

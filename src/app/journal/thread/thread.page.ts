@@ -25,8 +25,8 @@ import {
   IonToolbar,
   NavController,
 } from '@ionic/angular';
-import type { Thread } from '../../core/models/journal';
-import { formatDay, today } from '../../core/utils/day.util';
+import { reminderOf, type Thread } from '../../core/models/journal';
+import { currentMinute, formatDay, hasPassed, today } from '../../core/utils/day.util';
 import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
 import { PeopleService } from '../../people/people.service';
@@ -87,6 +87,17 @@ export class ThreadPage implements OnInit {
   readonly title = signal('');
   readonly mine = signal(false);
   readonly day = signal('');
+  readonly remindTime = signal('');
+  /** Empty for the same day. */
+  readonly remindDay = signal('');
+  private readonly reminder = computed(() =>
+    reminderOf({ day: this.day(), remindTime: this.remindTime(), remindDay: this.remindDay() })
+  );
+  readonly reminderPassed = computed(() => {
+    currentMinute();
+    const reminder = this.reminder();
+    return reminder !== null && hasPassed(reminder);
+  });
   readonly newUpdate = signal('');
   readonly saving = signal(false);
   readonly canSave = computed(() => this.title().trim().length > 0 && !this.saving());
@@ -101,6 +112,8 @@ export class ThreadPage implements OnInit {
       this.title.set(thread.title);
       this.mine.set(thread.kind === 'mine');
       this.day.set(thread.day ?? '');
+      this.remindTime.set(thread.remindTime ?? '');
+      this.remindDay.set(thread.remindDay ?? '');
     }
   }
 
@@ -117,7 +130,15 @@ export class ThreadPage implements OnInit {
       title: this.title(),
       kind: this.mine() ? ('mine' as const) : ('theirs' as const),
       day: this.day() || null,
+      remindTime: this.remindTime(),
+      remindDay: this.remindDay(),
     };
+    const reminder = this.reminder();
+    const before = thread && reminderOf(thread);
+    const isNew = reminder?.day !== before?.day || reminder?.time !== before?.time;
+    if (reminder && isNew && !resolvedOn && !hasPassed(reminder)) {
+      await this.dialogs.allowReminder();
+    }
     const text = this.newUpdate().trim();
     const saved = await this.dialogs.attempt(() =>
       thread
