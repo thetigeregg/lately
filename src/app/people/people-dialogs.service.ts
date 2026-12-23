@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { newPersonDetails, type PersonKind } from '../core/models/person';
-import { relationFromWord } from '../core/models/relationship';
+import { RELATION_CHOICES, relationFromWord, relationFromWords } from '../core/models/relationship';
 import { PeopleService } from './people.service';
 
 @Injectable({ providedIn: 'root' })
@@ -84,13 +84,22 @@ export class PeopleDialogsService {
       const person =
         other && relation
           ? await this.people.addConnected(details, {
-              ...relationFromWord(relation),
+              ...this.relationTo(other.id, relation),
               toId: other.id,
             })
           : await this.people.add(details);
       id = person.id;
     });
     return id;
+  }
+
+  /** Typing "mother" makes the other one her son, if it's known he's a man. */
+  private relationTo(otherId: string, typed: string): ReturnType<typeof relationFromWord> {
+    const word = typed.toLowerCase();
+    const choice = RELATION_CHOICES.find(({ words }) => words.includes(word));
+    return choice
+      ? relationFromWords(word, this.people.wordFor(otherId, choice.reverseWords))
+      : relationFromWord(typed);
   }
 
   private async present(

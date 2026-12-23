@@ -50,7 +50,9 @@ The time zone is picked from a list, which starts from where they live. If it is
 
 ## Relationships
 
-- People can be connected to me and to each other: spouse, partner, parent, child, sibling, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, friend, coworker, or a custom label. For family, a second list offers words such as brother or sister, with the neutral one first. Entering a more specific word later updates the connection.
+- People can be connected to me and to each other: spouse, partner, parent, child, sibling, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, in-laws, friend, coworker, or a custom label. For family, a second list offers words such as brother or sister, with the neutral one first. Entering a more specific word later updates the connection.
+- A connection is shared by both people, and each side has its own word. Adding one asks for both, unless other connections already show which word fits.
+- Family is suggested from the connections there are: if Mom is my mother and Paul is my brother, their pages suggest she's his mother. I add or hide each one. A parent's spouse is suggested as a parent too, unless there are two already. An aunt or uncle is offered to each parent as a sibling until one is added. Two parents are suggested as married unless either is with someone else. In-laws come from marriages. Step-family and great-grandparents aren't worked out.
 - A relationship appears on both people's pages, worded correctly for each side.
 - Threads from connected people can appear in a recap: "Ask how Dave's baby is doing."
 - Someone I only follow through others, such as a cousin I ask my parents about, is context only and connected to them. Once I've caught up with any of those people, Today stops asking about that news, though it stays on their pages.
