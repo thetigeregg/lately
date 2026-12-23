@@ -26,6 +26,8 @@ const storage = {
   putRelationship: saved,
   putThread: saved,
   deletePerson: saved,
+  deleteThread: saved,
+  deleteRelationship: saved,
   putInteraction: saved,
   runInTransaction: (_scope: unknown, action: () => Promise<unknown>) => action(),
 };
@@ -151,14 +153,35 @@ describe('VisitPage', () => {
     expect((await open(LogPage, { person: nina.id })).note()).toBe('');
     visit.personIds.set([nina.id, ray.id]);
     expect((await open(LogPage, visit.logParams())).note()).toBe('');
-    // One more is coming.
+    // With one more coming it's a new note, which leaves the first one alone.
     visit.personIds.set([theo.id, ray.id, nina.id]);
+    expect((await open(LogPage, visit.logParams())).note()).toBe('');
+    // Found by the same people in any order, whoever was added while logging.
+    visit.personIds.set([ray.id, theo.id]);
+    const added = await open(LogPage, visit.logParams());
+    added.personIds.update((ids) => [...ids, nina.id]);
+    added.ionViewWillLeave();
     const again = await open(LogPage, visit.logParams());
     expect(again.note()).toBe('Dinner');
     expect(again.personIds()).toEqual([ray.id, theo.id, nina.id]);
     await again.save();
     expect(journal.history(ray.id)).toMatchObject([{ method: 'visit', note: 'Dinner' }]);
     expect(nav.navigateBack).toHaveBeenCalledWith('/tabs/people');
+  });
+
+  it('finds an unfinished note after someone in it is deleted, and their own notes first', async () => {
+    const visit = await open(VisitPage);
+    visit.personIds.set([theo.id, ray.id, leo.id]);
+    const own = await open(LogPage, { person: ray.id });
+    own.note.set('Call');
+    own.ionViewWillLeave();
+    const page = await open(LogPage, visit.logParams());
+    page.note.set('Dinner');
+    page.ionViewWillLeave();
+    expect((await open(LogPage, { person: ray.id })).note()).toBe('Call');
+    expect((await open(LogPage, { person: theo.id })).note()).toBe('Dinner');
+    await people.remove(leo.id);
+    expect((await open(LogPage, visit.logParams())).note()).toBe('Dinner');
   });
 
   it('returns to the recap from any thread opened there', async () => {

@@ -291,7 +291,7 @@ export class LogPage {
       : person
         ? { kind: 'person', id: person.id }
         : visitors.length > 0
-          ? { kind: 'visit', id: visitors.join(',') }
+          ? { kind: 'visit', id: [...visitors].sort().join(',') }
           : null;
     this.openedOn = today();
     this.show(
@@ -310,18 +310,9 @@ export class LogPage {
   private restore({ id, startedFor, details, threads }: LogDraft): void {
     this.draftId = id;
     const exists = (id: string): boolean => this.peopleService.find(id) !== undefined;
-    let added: string[] = [];
-    if (this.startedFor?.kind === 'visit') {
-      // More people may be coming than when the note was started.
-      const before = startedFor?.id.split(',') ?? [];
-      added = this.startedFor.id
-        .split(',')
-        .filter((id) => !before.includes(id) && !details.personIds.includes(id));
-    } else {
-      this.startedFor = startedFor ?? null;
-    }
+    this.startedFor = startedFor ?? null;
     this.show(
-      { ...details, personIds: [...details.personIds.filter(exists), ...added] },
+      { ...details, personIds: details.personIds.filter(exists) },
       threads.map((thread) => (exists(thread.personId) ? thread : { ...thread, personId: '' }))
     );
     this.draftRestored.set(true);
