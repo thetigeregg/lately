@@ -184,6 +184,21 @@ describe('VisitPage', () => {
     expect((await open(LogPage, visit.logParams())).note()).toBe('Dinner');
   });
 
+  it('finds an unfinished note by who it is about, or who was there if nobody is selected', async () => {
+    const visit = await open(VisitPage);
+    visit.personIds.set([theo.id, ray.id]);
+    const page = await open(LogPage, visit.logParams());
+    page.note.set('Dinner');
+    page.personIds.set([]);
+    page.ionViewWillLeave();
+    expect((await open(LogPage, { person: ray.id })).note()).toBe('Dinner');
+    expect((await open(LogPage, { person: nina.id })).note()).toBe('');
+    page.personIds.set([nina.id]);
+    page.ionViewWillLeave();
+    expect((await open(LogPage, visit.logParams())).note()).toBe('');
+    expect((await open(LogPage, { person: nina.id })).note()).toBe('Dinner');
+  });
+
   it('returns to the recap from any thread opened there', async () => {
     const [thread] = journal.openThreads(ray.id);
     await (await open(ThreadPage, { threadId: thread.id, from: 'visit' })).save();

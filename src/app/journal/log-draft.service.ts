@@ -36,19 +36,26 @@ export class LogDraftService {
       return newestFirst.at(0) ?? null;
     }
     const { kind, id } = startedFor;
-    const startedHere = ({ startedFor: from, details: { personIds } }: LogDraft): boolean =>
-      from?.kind === kind &&
-      from.id === id &&
-      (kind !== 'person' || personIds.length === 0 || personIds.includes(id));
+    const startedHere = (draft: LogDraft): boolean => {
+      const from = draft.startedFor;
+      const people = peopleIn(draft);
+      return (
+        from?.kind === kind &&
+        from.id === id &&
+        (kind === 'group' ||
+          people.length === 0 ||
+          id.split(',').some((one) => people.includes(one)))
+      );
+    };
     // A note about several people opens where it was started, if that still
     // fits; otherwise from any of them, so it's never out of reach. The same
     // people may not be picked for a visit again, so its note always does.
-    const fromElsewhere = ({ startedFor: from, details: { personIds } }: LogDraft): boolean => {
+    const fromElsewhere = (draft: LogDraft): boolean => {
+      const from = draft.startedFor;
+      const people = peopleIn(draft);
       const hasOwnPlace =
-        from?.kind === 'group' || (from?.kind === 'person' && personIds.includes(from.id));
-      return (
-        kind === 'person' && personIds.includes(id) && (!hasOwnPlace || personIds.length === 1)
-      );
+        from?.kind === 'group' || (from?.kind === 'person' && people.includes(from.id));
+      return kind === 'person' && people.includes(id) && (!hasOwnPlace || people.length === 1);
     };
     return newestFirst.find(startedHere) ?? newestFirst.find(fromElsewhere) ?? null;
   }
@@ -128,7 +135,12 @@ function withoutPerson(from: LogDraft['startedFor'], personId: string): LogTarge
     return from ?? null;
   }
   const others = from.id.split(',').filter((id) => id !== personId);
-  return { ...from, id: others.join(',') };
+  return others.length > 0 ? { ...from, id: others.join(',') } : null;
+}
+
+/** Who a note is about or, while a visit's has nobody selected, who was there. */
+function peopleIn({ startedFor: from, details: { personIds } }: LogDraft): string[] {
+  return personIds.length === 0 && from?.kind === 'visit' ? from.id.split(',') : personIds;
 }
 
 function remove(drafts: LogDraft[], id: string): boolean {
