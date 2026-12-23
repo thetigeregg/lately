@@ -48,3 +48,6 @@
 ## v0.5.0 - 2026-12-23
 - 3935a1f feat(people): show what time it is where someone lives (#10)
 
+## v0.6.0 - 2026-12-23
+- 8fdeecc feat(journal): add a recap for seeing several people at once (#11)
+
