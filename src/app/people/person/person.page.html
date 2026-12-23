@@ -37,10 +37,14 @@
         <ion-label>Going on</ion-label>
         <ion-button [routerLink]="['/tabs/people', id(), 'new-thread']">Add</ion-button>
       </ion-list-header>
-      @for (thread of openThreads(); track thread.id) {
+      @for (item of openThreads(); track item.thread.id) {
+        @let thread = item.thread;
         <ion-item [routerLink]="['/tabs/people/thread', thread.id]" [detail]="true">
           <ion-label class="ion-text-wrap">
             {{ thread.title }}
+            @if (item.about) {
+              <p>{{ item.about }}</p>
+            }
             @if (thread.kind === 'mine') {
               <p>For you to do or tell them</p>
             }

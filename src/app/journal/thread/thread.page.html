@@ -1,7 +1,7 @@
 <ion-header>
   <ion-toolbar>
     <ion-buttons slot="start">
-      <ion-back-button [defaultHref]="'/tabs/people/' + personId()" text="Back"></ion-back-button>
+      <ion-back-button [defaultHref]="ownerLink()" text="Back"></ion-back-button>
     </ion-buttons>
     <ion-title>{{ threadId() ? 'Thread' : 'New thread' }}</ion-title>
     <ion-buttons slot="end">
@@ -17,7 +17,7 @@
       <p>This thread may have been deleted.</p>
     </div>
   } @else {
-    <p class="list-note">About {{ personName() }}</p>
+    <p class="list-note">About {{ ownerName() }}</p>
     <ion-list>
       <ion-item>
         <ion-input

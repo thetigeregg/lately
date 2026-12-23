@@ -27,6 +27,9 @@
             @if (describeGroup(group); as about) {
               <p>{{ about.members }}</p>
               <p>{{ about.last }}</p>
+              @if (about.next) {
+                <p class="next-up">{{ about.next }}</p>
+              }
             }
           </ion-label>
         </ion-item>

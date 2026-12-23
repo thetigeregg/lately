@@ -37,18 +37,51 @@
       }
     </ion-list>
 
-    @if (news().length > 0) {
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Going on</ion-label>
+        <ion-button [routerLink]="['/tabs/people/group', groupId(), 'new-thread']">Add</ion-button>
+      </ion-list-header>
+      @for (thread of openThreads(); track thread.id) {
+        <ion-item [routerLink]="['/tabs/people/thread', thread.id]" [detail]="true">
+          <ion-label class="ion-text-wrap">
+            {{ thread.title }}
+            @if (thread.kind === 'mine') {
+              <p>For you to do or tell them</p>
+            }
+            @if (thread.day) {
+              <p>{{ formatDay(thread.day) }}, {{ relativeDay(thread.day) }}</p>
+            }
+            @if (thread.updates.at(-1); as latest) {
+              <p>Latest: {{ latest.text }}</p>
+            }
+          </ion-label>
+        </ion-item>
+      }
+      @for (item of news(); track item.thread.id) {
+        <ion-item [routerLink]="['/tabs/people/thread', item.thread.id]" [detail]="true">
+          <ion-label class="ion-text-wrap">
+            {{ item.thread.title }}
+            <p>{{ item.about }}</p>
+            @if (item.thread.day) {
+              <p>{{ formatDay(item.thread.day) }}, {{ relativeDay(item.thread.day) }}</p>
+            }
+          </ion-label>
+        </ion-item>
+      }
+      @if (openThreads().length + news().length === 0) {
+        <ion-item>
+          <ion-label color="medium">Nothing to follow up on</ion-label>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (resolvedThreads().length > 0) {
       <ion-list>
-        <ion-list-header><ion-label>Going on</ion-label></ion-list-header>
-        @for (item of news(); track item.thread.id) {
-          <ion-item [routerLink]="['/tabs/people/thread', item.thread.id]" [detail]="true">
-            <ion-label class="ion-text-wrap">
-              {{ item.thread.title }}
-              <p>{{ item.about }}</p>
-              @if (item.thread.day) {
-                <p>{{ formatDay(item.thread.day) }}, {{ relativeDay(item.thread.day) }}</p>
-              }
-            </ion-label>
+        <ion-list-header><ion-label>Resolved</ion-label></ion-list-header>
+        @for (thread of resolvedThreads(); track thread.id) {
+          <ion-item [routerLink]="['/tabs/people/thread', thread.id]" [detail]="true">
+            <ion-label class="ion-text-wrap" color="medium">{{ thread.title }}</ion-label>
           </ion-item>
         }
       </ion-list>

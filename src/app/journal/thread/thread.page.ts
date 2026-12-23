@@ -25,12 +25,14 @@ import {
   IonToolbar,
   NavController,
 } from '@ionic/angular';
+import type { Thread } from '../../core/models/journal';
 import { formatDay, today } from '../../core/utils/day.util';
+import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
 import { PeopleService } from '../../people/people.service';
 import { JournalService } from '../journal.service';
 
-/** Adds a thread for the route's person (`id`), or shows the one in `threadId`. */
+/** Adds a thread for the route's person (`id`) or group, or shows the one in `threadId`. */
 @Component({
   selector: 'app-thread',
   templateUrl: 'thread.page.html',
@@ -56,16 +58,29 @@ import { JournalService } from '../journal.service';
 export class ThreadPage implements OnInit {
   private readonly journal = inject(JournalService);
   private readonly people = inject(PeopleService);
+  private readonly groups = inject(GroupsService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
 
   readonly threadId = input<string>();
   readonly id = input<string>();
+  readonly groupId = input<string>();
 
   readonly formatDay = formatDay;
   readonly thread = computed(() => this.journal.findThread(this.threadId() ?? ''));
-  readonly personId = computed(() => this.thread()?.personId ?? this.id() ?? '');
-  readonly personName = computed(() => this.people.find(this.personId())?.name ?? 'someone');
+  /** Who it's about: a person, or a group as a whole. */
+  readonly owner = computed((): Pick<Thread, 'personId' | 'groupId'> => {
+    const groupId = this.groupId();
+    return this.thread() ?? { personId: this.id() ?? '', ...(groupId ? { groupId } : {}) };
+  });
+  readonly ownerName = computed(() => {
+    const { personId, groupId } = this.owner();
+    return (groupId ? this.groups.find(groupId) : this.people.find(personId))?.name ?? 'someone';
+  });
+  readonly ownerLink = computed(() => {
+    const { personId, groupId } = this.owner();
+    return groupId ? `/tabs/people/group/${groupId}` : `/tabs/people/${personId}`;
+  });
 
   readonly title = signal('');
   readonly mine = signal(false);
@@ -93,7 +108,8 @@ export class ThreadPage implements OnInit {
       return;
     }
     this.saving.set(true);
-    const personId = this.personId();
+    const { personId, groupId } = this.owner();
+    const backTo = this.ownerLink();
     const thread = this.thread();
     const change = {
       title: this.title(),
@@ -108,11 +124,11 @@ export class ThreadPage implements OnInit {
             resolvedOn,
             updates: text ? [...thread.updates, { day: today(), text }] : thread.updates,
           })
-        : this.journal.addThread({ ...change, personId })
+        : this.journal.addThread({ ...change, personId, ...(groupId ? { groupId } : {}) })
     );
     this.saving.set(false);
     if (saved) {
-      await this.nav.navigateBack(['/tabs/people', personId]);
+      await this.nav.navigateBack(backTo);
     }
   }
 
@@ -121,13 +137,14 @@ export class ThreadPage implements OnInit {
     if (!thread) {
       return;
     }
+    const backTo = this.ownerLink();
     const confirmed = await this.dialogs.confirm(
       `Delete "${thread.title}"?`,
       "Its updates are deleted too. To keep it in their history, mark it as resolved instead. This can't be undone.",
       'Delete'
     );
     if (confirmed && (await this.dialogs.attempt(() => this.journal.removeThread(thread.id)))) {
-      await this.nav.navigateBack(['/tabs/people', thread.personId]);
+      await this.nav.navigateBack(backTo);
     }
   }
 }

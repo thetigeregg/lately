@@ -88,25 +88,41 @@ export class TodayPage {
     this.showAll() ? this.suggestions() : this.suggestions().slice(0, this.maxPeople())
   );
 
+  /** Everyone and every group something can be going on with. */
+  private readonly owners = computed(() => [
+    ...this.people.people().map((person) => ({
+      id: person.id,
+      name: person.name,
+      about: this.people.describe(person),
+      link: ['/tabs/people', person.id],
+      person,
+    })),
+    ...this.groups.groups().map(({ id, name }) => ({
+      id,
+      name,
+      about: name,
+      link: ['/tabs/people/group', id],
+      person: null,
+    })),
+  ]);
+
   /** Birthdays and dated news in the next two weeks, soonest first. */
   readonly comingUp = computed(() => {
     const day = this.day();
-    return this.people
-      .people()
-      .flatMap((person) => {
-        const about = this.people.describe(person);
+    return this.owners()
+      .flatMap(({ id, about, link, person }) => {
         const items = this.journal
-          .openThreads(person.id)
+          .openThreads(id)
           .filter((thread) => thread.kind === 'theirs')
           .map((thread) => ({ key: thread.id, title: thread.title, about, day: thread.day }));
-        if (person.birthday) {
+        if (person?.birthday) {
           const next = nextBirthday(person.birthday, day);
           const title = next.age ? `Birthday, turning ${String(next.age)}` : 'Birthday';
           items.push({ key: `birthday-${person.id}`, title, about, day: next.day });
         }
         return items.flatMap((item) =>
           item.day && item.day >= day && daysBetween(day, item.day) <= COMING_UP_DAYS
-            ? [{ ...item, day: item.day, personId: person.id }]
+            ? [{ ...item, day: item.day, link }]
             : []
         );
       })
@@ -115,13 +131,12 @@ export class TodayPage {
 
   /** Dated ones first, soonest first. */
   readonly promises = computed(() =>
-    this.people
-      .people()
-      .flatMap((person) =>
+    this.owners()
+      .flatMap(({ id, name }) =>
         this.journal
-          .openThreads(person.id)
+          .openThreads(id)
           .filter((thread) => thread.kind === 'mine')
-          .map((thread) => ({ thread, name: person.name }))
+          .map((thread) => ({ thread, name }))
       )
       .sort((a, b) => (a.thread.day ?? '9999').localeCompare(b.thread.day ?? '9999'))
   );

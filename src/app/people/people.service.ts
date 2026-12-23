@@ -102,7 +102,7 @@ export class PeopleService {
     return link && role ? `${person.name}, ${link.name}'s ${role}` : person.name;
   }
 
-  /** What's going on with them, then with the people connected to them. */
+  /** What's going on with them, their group, and then the people connected to them. */
   newsAround(personId: string): NewsItem[] {
     const person = this.find(personId);
     const talkedOn = (person && this.lastCaughtUpWith(person)?.day) ?? '';
@@ -119,7 +119,8 @@ export class PeopleService {
       seen.add(person.id);
       return newsOf(person.id, `${person.name} (${role})`);
     });
-    return [...newsOf(personId, ''), ...connected];
+    const group = this.groups.groupOf(personId);
+    return [...newsOf(personId, ''), ...(group ? newsOf(group.id, group.name) : []), ...connected];
   }
 
   lastCaughtUpWith(person: Person): LastCaughtUp | null {
@@ -151,8 +152,9 @@ export class PeopleService {
   }
 
   /**
-   * What's going on with the members, then with people connected to them. If
-   * it takes everyone, news waits for a catch-up with the member it's from.
+   * What's going on with the group, its members, then people connected to them.
+   * If it takes everyone, a member's news waits for a catch-up with them; the
+   * group's own could have come up with anyone.
    */
   newsAroundGroup(group: Group): NewsItem[] {
     const groupDay = this.lastCaughtUpWithGroup(group).last?.day ?? '';
@@ -165,9 +167,13 @@ export class PeopleService {
     const connected = news.flatMap(({ items }) =>
       items.filter(({ about, thread }) => about && !paused.some(({ id }) => id === thread.personId))
     );
+    const shared = this.journal
+      .openThreads(group.id)
+      .filter((thread) => thread.kind === 'theirs')
+      .map((thread): NewsItem => ({ thread, about: '', talkedOn: groupDay }));
     // Members are often connected to each other, or to the same people.
     const byThread = new Map<string, NewsItem>();
-    for (const item of [...own, ...connected]) {
+    for (const item of [...shared, ...own, ...connected]) {
       const { about, talkedOn } = byThread.get(item.thread.id) ?? item;
       byThread.set(item.thread.id, {
         thread: item.thread,
@@ -221,12 +227,12 @@ export class PeopleService {
     }
     // Groups are only for people to keep in touch with.
     const person = this.changed(id, change);
-    await this.storage.runInTransaction(['people', 'personGroups'], async () => {
+    await this.storage.runInTransaction(['people', 'personGroups', 'threads'], async () => {
       await this.storage.putPerson(person);
-      await this.groups.removePersonFromStorage(id);
+      await this.groups.removePersonFromStorage(id, true);
     });
     this.show(person);
-    this.groups.forgetPerson(id);
+    this.groups.forgetPerson(id, true);
   }
 
   private async change(id: string, change: Partial<Person>): Promise<void> {

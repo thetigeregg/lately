@@ -193,9 +193,14 @@ export class PersonFormPage implements OnInit {
     if (!id) {
       return;
     }
+    const group = this.groups.groupOf(id);
+    const groupToo =
+      group?.memberIds.length === 1
+        ? `${group.name} has no one else in it, so it's deleted too, with what's going on there. `
+        : '';
     const confirmed = await this.dialogs.confirm(
       `Delete ${this.people.find(id)?.name ?? 'this person'}?`,
-      "Their details, connections, threads, and history are deleted. Notes you logged with other people too are kept for them. This can't be undone.",
+      `Their details, connections, threads, and history are deleted. Notes you logged with other people too are kept for them. ${groupToo}This can't be undone.`,
       'Delete'
     );
     if (confirmed && (await this.dialogs.attempt(() => this.people.remove(id)))) {

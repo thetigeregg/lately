@@ -76,16 +76,20 @@ export class PeoplePage {
   /** When you last caught up, and the next dated thing in their life. */
   summaryOf(person: Person): { last: string; next: string } {
     const last = this.people.lastCaughtUpWith(person);
-    const next = this.journal
-      .openThreads(person.id)
-      .find((thread) => thread.day && thread.day >= today());
     return {
       last: last || person.kind === 'keepInTouch' ? describeLastCaughtUp(last) : '',
-      next: next?.day ? `${next.title}, ${relativeDay(next.day)}` : '',
+      next: this.nextFor(person.id),
     };
   }
 
-  describeGroup(group: Group): { members: string; last: string } {
+  private nextFor(ownerId: string): string {
+    const next = this.journal
+      .openThreads(ownerId)
+      .find((thread) => thread.day && thread.day >= today());
+    return next?.day ? `${next.title}, ${relativeDay(next.day)}` : '';
+  }
+
+  describeGroup(group: Group): { members: string; last: string; next: string } {
     const { last, waitingFor } = this.people.lastCaughtUpWithGroup(group);
     return {
       members: this.people
@@ -93,6 +97,7 @@ export class PeoplePage {
         .map(({ name }) => name)
         .join(', '),
       last: describeLastCaughtUp(last, undefined, waitingFor),
+      next: this.nextFor(group.id),
     };
   }
 

@@ -71,7 +71,7 @@
     <ion-list>
       <ion-list-header><ion-label>Coming up</ion-label></ion-list-header>
       @for (item of comingUp(); track item.key) {
-        <ion-item [routerLink]="['/tabs/people', item.personId]" [detail]="true">
+        <ion-item [routerLink]="item.link" [detail]="true">
           <ion-label class="ion-text-wrap">
             {{ item.about }}
             <p>{{ item.title }}</p>
