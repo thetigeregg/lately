@@ -155,7 +155,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # npm packages ran next to these files, and this push skips review, so
           # only the version may differ.
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected release tag."
+            exit 1
+          fi
           unversioned() { jq -S 'del(.version, .packages[""]?.version)' "$1"; }
           for file in package.json package-lock.json; do
             if [ "$(unversioned "$file")" != "$(unversioned "$RUNNER_TEMP/version/$file")" ]; then
