@@ -22,8 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Merges aren't tested together before they land, and a private repo can't
-  # require it.
+  # Admins can push past main's rules, so check what's there before tagging it.
   verify:
     name: Verify
     if: github.ref == 'refs/heads/main'
@@ -64,8 +63,7 @@ jobs:
   release:
     name: Bump Version and Tag
     needs: verify
-    # Commits pushed with GITHUB_TOKEN start no workflows, so the release
-    # commit doesn't release itself.
+    # The release commit says [skip ci], so it doesn't release itself.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -87,8 +85,8 @@ jobs:
           # Only the push below gets the token, not what npm runs.
           persist-credentials: false
 
-      # macOS minutes are scarce in a private repo, so docs, CI, and tooling
-      # changes are released without a TestFlight build. Compared with the last
+      # Docs, CI, and tooling changes are released without a TestFlight build,
+      # since nothing in the app would differ. Compared with the last
       # upload, not the last release, so a failed upload is made up for. Every
       # release changes the lockfile's own version, which doesn't count.
       - name: Check for app changes
@@ -121,15 +119,27 @@ jobs:
         id: version
         run: npm exec -- devx release version
 
+      # main only accepts pull requests; this app may push past that. Created
+      # after npm has run, so no package sees it. Until the app is set up
+      # (docs/RELEASES.md), the push uses the workflow's own token.
+      - name: Create GitHub App token
+        if: github.event_name == 'push' && vars.AUTOCOMMIT_CLIENT_ID != ''
+        id: app_token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AUTOCOMMIT_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOCOMMIT_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Commit, tag, and push release
         if: github.event_name == 'push'
         id: push
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          GITHUB_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
         run: |
           set -euo pipefail
-          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          remote="https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git config core.hooksPath /dev/null
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

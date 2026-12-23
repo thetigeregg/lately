@@ -36,8 +36,13 @@ The upload step stays off until this is done. It shares the sister apps' Apple t
 | `CLAUDE_ENABLED`            | Claude reviews on PRs, and `@claude` mentions | Secret `CLAUDE_CODE_OAUTH_TOKEN` |
 | `CODEQL_ENABLED`            | CodeQL scans                                  | A public repo or a paid plan     |
 
-## Limits while private
+## Pushing releases to a protected `main`
 
-GitHub counts a macOS minute as ten against a private repo's free minutes.
+`main` only accepts pull requests, but each release pushes a version commit. The sister apps' GitHub App is allowed past that rule. To set it up here:
 
-If the repo becomes public or `main` gets protection rules, the release push needs a GitHub App that may bypass them, as in PokePaper.
+1. Give the app access to this repo: GitHub → Settings → Applications → Configure → Repository access.
+2. Add its private key as the secret `AUTOCOMMIT_APP_PRIVATE_KEY`.
+3. Set the variable `AUTOCOMMIT_CLIENT_ID` to the same value as in the sister apps.
+4. Only then add the rules for `main`, with the app as a bypass actor.
+
+Without the variable, releases push with the workflow's own token, which works only while `main` has no rules.
