@@ -4,9 +4,10 @@ import type { InteractionDetails, ThreadDetails } from '../core/models/journal';
 
 const DRAFTS_KEY = 'logDraft';
 
-/** The person or group whose "Log contact" was tapped. */
+/** The person, group, or visit whose "Log contact" was tapped. */
 export interface LogTarget {
-  kind: 'person' | 'group';
+  kind: 'person' | 'group' | 'visit';
+  /** For a visit, the IDs of everyone there. */
   id: string;
 }
 
@@ -37,12 +38,12 @@ export class LogDraftService {
     const { kind, id } = startedFor;
     const matches = ({ startedFor: from, details: { personIds } }: LogDraft): boolean => {
       const startedHere = from?.kind === kind && from.id === id;
-      if (kind === 'group' || personIds.length === 0) {
+      if (kind !== 'person' || personIds.length === 0) {
         return startedHere;
       }
       // A note about several people opens where it was started, if that still
       // fits; otherwise from any of them, so it's never out of reach.
-      const elsewhere = from && (from.kind === 'group' || personIds.includes(from.id));
+      const elsewhere = from && (from.kind !== 'person' || personIds.includes(from.id));
       return personIds.includes(id) && (startedHere || !elsewhere || personIds.length === 1);
     };
     return newestFirst.find(matches) ?? null;

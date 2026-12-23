@@ -83,6 +83,8 @@ export class LogPage {
   readonly person = input<string>();
   /** Starts with everyone in it, from `?group=`. */
   readonly group = input<string>();
+  /** Starts as a visit with all of them, from `?visitors=` with commas between. */
+  readonly visitors = input<string>();
 
   /** People to keep in touch with first, since they're who you usually log. */
   readonly people = computed(() => [
@@ -128,7 +130,7 @@ export class LogPage {
   constructor() {
     // Ionic keeps this page for a link that differs only in who it's for.
     effect(() => {
-      const target = `${this.person() ?? ''}/${this.group() ?? ''}`;
+      const target = [this.person(), this.group(), this.visitors()].join('/');
       untracked(() => {
         if (target !== this.openedFor) {
           this.openedFor = target;
@@ -264,6 +266,10 @@ export class LogPage {
   }
 
   private async leave(): Promise<void> {
+    if (this.visitors()) {
+      await this.nav.navigateBack('/tabs/people');
+      return;
+    }
     const ids = this.personIds();
     const group = this.groups.find(this.group() ?? '');
     if (group?.memberIds.some((id) => ids.includes(id))) {
@@ -278,17 +284,23 @@ export class LogPage {
   private startOver(): void {
     const group = this.groups.find(this.group() ?? '');
     const person = this.peopleService.find(this.person() ?? '');
+    const visitors = (this.visitors() ?? '')
+      .split(',')
+      .filter((id) => this.peopleService.find(id))
+      .sort();
     this.draftId = crypto.randomUUID();
     this.startedFor = group
       ? { kind: 'group', id: group.id }
       : person
         ? { kind: 'person', id: person.id }
-        : null;
+        : visitors.length > 0
+          ? { kind: 'visit', id: visitors.join(',') }
+          : null;
     this.openedOn = today();
     this.show(
       {
-        personIds: group?.memberIds ?? (person ? [person.id] : []),
-        method: 'call',
+        personIds: group?.memberIds ?? (person ? [person.id] : visitors),
+        method: this.visitors() ? 'visit' : 'call',
         day: this.openedOn,
         catchUp: true,
         note: '',

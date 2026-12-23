@@ -28,6 +28,10 @@ export const routes: Routes = [
         loadComponent: () => import('./journal/log/log.page').then((m) => m.LogPage),
       },
       {
+        path: 'people/visit',
+        loadComponent: () => import('./journal/visit/visit.page').then((m) => m.VisitPage),
+      },
+      {
         path: 'people/group/new',
         loadComponent: () =>
           import('./groups/group-form/group-form.page').then((m) => m.GroupFormPage),

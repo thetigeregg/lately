@@ -109,6 +109,7 @@ export class PeoplePage {
       buttons: [
         { text: 'New person', handler: open('/tabs/people/new') },
         { text: 'New group', handler: open('/tabs/people/group/new') },
+        { text: 'Prepare for a visit', handler: open('/tabs/people/visit') },
         { text: 'Cancel', role: 'cancel' },
       ],
     });
