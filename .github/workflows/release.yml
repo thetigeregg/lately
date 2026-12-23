@@ -116,7 +116,8 @@ jobs:
           }
           app_changed=true
           if last=$(git describe --tags --abbrev=0 --match 'testflight/*' 2>/dev/null) &&
-            git diff --quiet "$last" HEAD -- src public ios capacitor.config.ts angular.json &&
+            git diff --quiet "$last" HEAD -- src public ios capacitor.config.ts angular.json \
+              ':!ios/Gemfile' ':!ios/Gemfile.lock' &&
             [ "$(packages "$last")" = "$(packages HEAD)" ]
           then
             app_changed=false
