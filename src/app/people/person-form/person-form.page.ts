@@ -33,6 +33,7 @@ import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
 import { RhythmFieldComponent } from '../rhythm-field/rhythm-field.component';
+import { TimeZoneFieldComponent } from '../time-zone-field/time-zone-field.component';
 
 /** A leap year, so February 29 can be entered without knowing the year. */
 const PLACEHOLDER_YEAR = '2000';
@@ -62,6 +63,7 @@ const DEFAULT_RHYTHM = newPersonDetails('', 'keepInTouch').rhythmDays;
     IonToggle,
     IonToolbar,
     RhythmFieldComponent,
+    TimeZoneFieldComponent,
   ],
 })
 export class PersonFormPage implements OnInit {
@@ -126,6 +128,7 @@ export class PersonFormPage implements OnInit {
   /** The saved birthday, if it has no year and hasn't been changed here. */
   readonly savedWithoutYear = signal<string | null>(null);
   readonly location = signal('');
+  readonly timeZone = signal<string | null>(null);
   readonly saving = signal(false);
   readonly canSave = computed(
     () =>
@@ -152,6 +155,7 @@ export class PersonFormPage implements OnInit {
     this.savedWithoutYear.set(this.yearUnknown() ? person.birthday : null);
     this.birthday.set(withPlaceholderYear(person.birthday ?? ''));
     this.location.set(person.location);
+    this.timeZone.set(person.timeZone);
   }
 
   changeBirthday(birthday: string): void {
@@ -224,6 +228,7 @@ export class PersonFormPage implements OnInit {
           : birthday
         : this.savedWithoutYear(),
       location: this.location().trim(),
+      timeZone: this.timeZone(),
     };
   }
 }

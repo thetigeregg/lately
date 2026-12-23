@@ -1,0 +1,46 @@
+<ion-item [button]="true" [detail]="true" (click)="open()">
+  <ion-label>Time zone</ion-label>
+  <ion-note slot="end">{{ chosen() }}</ion-note>
+</ion-item>
+
+<ion-modal [isOpen]="choosing()" (didDismiss)="closed()">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-buttons slot="start">
+          <ion-button (click)="choosing.set(false)">Cancel</ion-button>
+        </ion-buttons>
+        <ion-title>Time zone</ion-title>
+        @if (zone()) {
+          <ion-buttons slot="end">
+            <ion-button (click)="choose(null)">Clear</ion-button>
+          </ion-buttons>
+        }
+      </ion-toolbar>
+      <ion-toolbar>
+        <ion-searchbar
+          placeholder="Big city or time zone"
+          [value]="query()"
+          (ionInput)="query.set($event.detail.value ?? '')"
+        ></ion-searchbar>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content>
+      <ion-list>
+        @for (option of found(); track option.id) {
+          <ion-item [button]="true" [detail]="false" (click)="choose(option.id)">
+            <ion-label>
+              {{ option.city }}
+              <p>{{ option.detail }}</p>
+            </ion-label>
+            <ion-note slot="end">{{ option.time }}</ion-note>
+          </ion-item>
+        } @empty {
+          <p class="list-note">
+            Not in the list. Try the nearest big city, or a name like "Pacific Time".
+          </p>
+        }
+      </ion-list>
+    </ion-content>
+  </ng-template>
+</ion-modal>

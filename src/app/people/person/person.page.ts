@@ -17,6 +17,7 @@ import {
 import { CONTACT_METHOD_LABELS, rhythmLabel } from '../../core/models/person';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
+import { timeThere } from '../../core/utils/time-zone.util';
 import { describeLastCaughtUp } from '../../journal/last-caught-up';
 import { GroupsService } from '../../groups/groups.service';
 import { JournalService } from '../../journal/journal.service';
@@ -54,6 +55,7 @@ export class PersonPage {
 
   readonly id = input.required<string>();
   readonly person = computed(() => this.people.find(this.id()));
+  readonly timeThere = computed(() => timeThere(this.person()?.timeZone ?? null));
   readonly group = computed(() => this.groups.groupOf(this.id()));
   readonly connections = computed(() => this.people.connectionsOf(this.id()));
   /** Their own, then their group's, marked with its name. */

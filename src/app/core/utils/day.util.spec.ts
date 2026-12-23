@@ -1,6 +1,6 @@
 import { computed } from '@angular/core';
 import { vi } from 'vitest';
-import { daysBetween, formatDay, relativeDay, toDay, today, watchForNewDay } from './day.util';
+import { daysBetween, formatDay, relativeDay, toDay, today, watchTheClock } from './day.util';
 
 describe('day.util', () => {
   it("uses the phone's own calendar day", () => {
@@ -17,7 +17,7 @@ describe('day.util', () => {
 
   it('updates what was shown once a new day starts', () => {
     vi.useFakeTimers({ now: new Date(2027, 5, 15, 23, 59, 30) });
-    watchForNewDay(document);
+    watchTheClock(document);
     document.dispatchEvent(new Event('visibilitychange'));
     const shown = computed(() => `${today()}, ${relativeDay('2027-06-15')}`);
     expect(shown()).toBe('2027-06-15, today');

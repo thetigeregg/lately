@@ -44,7 +44,9 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - Anyone can be switched between types at any time without losing data.
 - Context people stay out of the main list, but appear in search and on connected people's pages.
 
-**Person details** (all optional except name): birthday, location/time zone, and lasting facts such as gift ideas, allergies, or touchy subjects.
+**Person details** (all optional except name): birthday, where they live, time zone, and lasting facts such as gift ideas, allergies, or touchy subjects.
+
+The time zone is picked from a list, which starts from where they live. If it isn't the same time there, their page shows the time and the difference, and Today shows the time.
 
 ## Relationships
 
@@ -84,13 +86,12 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 ## Nudges
 
 - Each keep-in-touch person or group has a rhythm: weekly, monthly, quarterly, or custom.
-- Days, times, and maximum people per nudge are configurable, with optional overrides per person.
+- Days, times, and maximum people per nudge are configurable, and the same for everyone.
 - Default: up to two people, Sunday and Wednesday at 18:00. Nothing is sent if nobody's due.
 - Birthdays have their own reminder that morning, for keep-in-touch people who aren't paused.
 - Notifications show only names. A nudge opens Today; a birthday opens that person.
 - Dated threads can trigger nudges outside the normal rhythm _(proposed)_.
 - Each nudge offers: log it, snooze, or skip. People can also be paused.
-- After repeated dismissals, suggest a smaller step (message instead of call) or a slower rhythm.
 
 ## Screens
 
@@ -110,10 +111,7 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 ## Not in the first version
 
 - AI suggestions (tested and dropped; see [decisions](docs/ARCHITECTURE.md#decisions))
-- Visual relationship map
 - Combined recap for visits with several people
-- Calendar integration
-- Home Screen widgets
 - Sharing with a partner or other users
 - Starting calls or messages from the app (I use a different platform for each person)
 - Automatic call or text tracking (iOS restricts access to that history)

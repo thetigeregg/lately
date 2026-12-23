@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { toDay, today } from '../core/utils/day.util';
+import { timeThere } from '../core/utils/time-zone.util';
 import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { PeopleService } from '../people/people.service';
@@ -66,6 +67,25 @@ describe('TodayPage', () => {
     expect(page.shown()).toHaveLength(2);
     page.showAll.set(true);
     expect(page.shown()).toHaveLength(3);
+  });
+
+  it('says what time it is for people in another time zone', async () => {
+    // One of these is always in another zone than this computer.
+    const zones = ['Asia/Tokyo', 'America/Lima'];
+    const away = zones.find((zone) => timeThere(zone)) ?? '';
+    const time = timeThere(away)?.time ?? '';
+    const details = { ...newPersonDetails('Theo', 'keepInTouch'), timeZone: away };
+    const theo = await people.add(details);
+    await people.update(nina.id, { ...nina, timeZone: away });
+    const { id } = await TestBed.inject(GroupsService).add({
+      name: 'The Riveras',
+      memberIds: [nina.id, theo.id],
+      rhythmDays: 30,
+      catchUpWith: 'anyone',
+      paused: false,
+    });
+    expect(page.suggestions()[0].target.id).toBe(id);
+    expect(page.timesFor(page.suggestions()[0])).toEqual([`It's ${time} for Nina and Theo`]);
   });
 
   it('lists what a group has coming up, and what I said I would do for it', async () => {

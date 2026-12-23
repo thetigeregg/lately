@@ -82,6 +82,7 @@
         [(ngModel)]="location"
       />
     </ion-item>
+    <app-time-zone-field [(zone)]="timeZone" [place]="location()" />
   </ion-list>
 
   @if (id()) {
