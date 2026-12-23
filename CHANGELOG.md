@@ -69,3 +69,6 @@
 ## v0.12.0 - 2026-12-23
 - 7a50eb2 feat: choose who to ask about context-only people (#17)
 
+## v0.13.0 - 2026-12-23
+- 69b9036 feat(notifications): remind me of promises and more birthdays (#18)
+
