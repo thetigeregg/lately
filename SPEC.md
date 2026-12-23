@@ -61,7 +61,7 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - Logging from a group starts with everyone in it selected.
 - Deleting a group keeps its people and their history, but not its own threads.
 - One log entry can cover several people.
-- A thread can belong to a group as a whole, such as a family's move. It shows on every member's page and is resolved once for all of them.
+- A thread can belong to a group as a whole, such as a family's move. While it's open it shows on every member's page. It's resolved once for all of them, and then stays on the group's page.
 
 ## Threads
 

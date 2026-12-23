@@ -79,7 +79,7 @@ export class PersonPage {
   });
   /** What's going on with the people connected to them, such as a new grandchild. */
   readonly connectedThreads = computed(() =>
-    this.people.newsAround(this.id()).filter((item) => item.about && !item.thread.groupId)
+    this.people.newsAround(this.id()).filter((item) => item.about)
   );
 
   readonly details = computed(() => {

@@ -102,7 +102,7 @@ export class PeopleService {
     return link && role ? `${person.name}, ${link.name}'s ${role}` : person.name;
   }
 
-  /** What's going on with them, their group, and then the people connected to them. */
+  /** What's going on with them, then with the people connected to them. */
   newsAround(personId: string): NewsItem[] {
     const person = this.find(personId);
     const talkedOn = (person && this.lastCaughtUpWith(person)?.day) ?? '';
@@ -119,8 +119,7 @@ export class PeopleService {
       seen.add(person.id);
       return newsOf(person.id, `${person.name} (${role})`);
     });
-    const group = this.groups.groupOf(personId);
-    return [...newsOf(personId, ''), ...(group ? newsOf(group.id, group.name) : []), ...connected];
+    return [...newsOf(personId, ''), ...connected];
   }
 
   lastCaughtUpWith(person: Person): LastCaughtUp | null {
@@ -167,13 +166,18 @@ export class PeopleService {
     const connected = news.flatMap(({ items }) =>
       items.filter(({ about, thread }) => about && !paused.some(({ id }) => id === thread.personId))
     );
+    const talkedOnce = this.lastCaughtUpWithGroup({ ...group, catchUpWith: 'anyone' });
     const shared = this.journal
       .openThreads(group.id)
       .filter((thread) => thread.kind === 'theirs')
-      .map((thread): NewsItem => ({ thread, about: '', talkedOn: groupDay }));
+      .map((thread): NewsItem => ({
+        thread,
+        about: '',
+        talkedOn: talkedOnce.last?.day ?? '',
+      }));
     // Members are often connected to each other, or to the same people.
     const byThread = new Map<string, NewsItem>();
-    for (const item of [...shared, ...own, ...connected]) {
+    for (const item of [...own, ...connected]) {
       const { about, talkedOn } = byThread.get(item.thread.id) ?? item;
       byThread.set(item.thread.id, {
         thread: item.thread,
@@ -186,7 +190,7 @@ export class PeopleService {
               : item.talkedOn,
       });
     }
-    return [...byThread.values()];
+    return [...shared, ...byThread.values()];
   }
 
   /** Snoozes or skips someone on Today. */

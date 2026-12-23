@@ -26,7 +26,11 @@ vi.mock(
   () => import('../core/data/storage-transaction-context.node')
 );
 
-const nav = { navigateBack: vi.fn(), navigateRoot: vi.fn() };
+const nav = {
+  navigateBack: vi.fn(),
+  navigateRoot: vi.fn(),
+  pop: vi.fn(() => Promise.resolve(false)),
+};
 const dialogs = {
   confirm: () => Promise.resolve(true),
   attempt: async (action: () => Promise<unknown>) => {
@@ -229,7 +233,11 @@ describe('groups', () => {
       expect(member.connectedThreads()).toEqual([]);
     }
 
+    // Opened from a member's page, it goes back there.
+    nav.pop.mockResolvedValueOnce(true);
+    nav.navigateBack.mockClear();
     await open(ThreadPage, { threadId: onGroup.openThreads()[0].id }).save(today());
+    expect(nav.navigateBack).not.toHaveBeenCalled();
     expect(onGroup.openThreads()).toEqual([]);
     expect(onGroup.resolvedThreads()).toHaveLength(1);
     expect(onMembers.flatMap((member) => member.openThreads())).toEqual([]);
@@ -247,7 +255,13 @@ describe('groups', () => {
     await journal.addThread({ ...thread, title: 'Moving house' });
     const reasons = (): string[][] =>
       suggestPeople(people.reminderContexts(), today()).map((suggestion) => suggestion.reasons);
-    expect(reasons()).toEqual([['Moving house was 3 days ago', expect.any(String)]]);
+    const asking = [['Moving house was 3 days ago', expect.any(String)]];
+    expect(reasons()).toEqual(asking);
+    // Only the group asks, not a member who has their own reminders too.
+    await people.update(mom.id, { ...mom, remindSeparately: true });
+    expect(reasons()).toEqual(asking);
+    // Someone paused counts too: it still came up.
+    await people.update(dad.id, { ...dad, paused: true });
     await log([dad.id], day(1));
     expect(reasons()).toEqual([]);
   });

@@ -109,7 +109,7 @@ export class ThreadPage implements OnInit {
     }
     this.saving.set(true);
     const { personId, groupId } = this.owner();
-    const backTo = this.ownerLink();
+    const leave = this.leaving();
     const thread = this.thread();
     const change = {
       title: this.title(),
@@ -128,7 +128,7 @@ export class ThreadPage implements OnInit {
     );
     this.saving.set(false);
     if (saved) {
-      await this.nav.navigateBack(backTo);
+      await leave();
     }
   }
 
@@ -137,14 +137,28 @@ export class ThreadPage implements OnInit {
     if (!thread) {
       return;
     }
-    const backTo = this.ownerLink();
+    const leave = this.leaving();
     const confirmed = await this.dialogs.confirm(
       `Delete "${thread.title}"?`,
       "Its updates are deleted too. To keep it in their history, mark it as resolved instead. This can't be undone.",
       'Delete'
     );
     if (confirmed && (await this.dialogs.attempt(() => this.journal.removeThread(thread.id)))) {
-      await this.nav.navigateBack(backTo);
+      await leave();
     }
+  }
+
+  /**
+   * Taken before a change, as a deleted thread has no owner. A group's thread
+   * is also opened from its members, so it goes back to where it was opened.
+   */
+  private leaving(): () => Promise<void> {
+    const { groupId } = this.owner();
+    const link = this.ownerLink();
+    return async () => {
+      if (!groupId || !(await this.nav.pop())) {
+        await this.nav.navigateBack(link);
+      }
+    };
   }
 }
