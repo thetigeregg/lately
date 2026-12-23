@@ -98,8 +98,9 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 1. **Today:** who to reach out to and why, plus upcoming dates.
 2. **People:** groups, the keep-in-touch list and search across everyone.
 3. **Person:** recap, open threads, connections, facts, and history.
-4. **Capture:** reachable from anywhere.
-5. **Settings:** nudge timing and backup.
+4. **Visit:** a recap for seeing several people at once, in a group or not. What they share comes first, then each person's news, my promises, and what's good to know. The choice isn't stored. Logging starts with everyone there.
+5. **Capture:** reachable from anywhere.
+6. **Settings:** nudge timing and backup.
 
 ## Data and security
 
@@ -111,7 +112,6 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 ## Not in the first version
 
 - AI suggestions (tested and dropped; see [decisions](docs/ARCHITECTURE.md#decisions))
-- Combined recap for visits with several people
 - Sharing with a partner or other users
 - Starting calls or messages from the app (I use a different platform for each person)
 - Automatic call or text tracking (iOS restricts access to that history)

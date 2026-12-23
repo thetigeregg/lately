@@ -4,9 +4,10 @@ import type { InteractionDetails, ThreadDetails } from '../core/models/journal';
 
 const DRAFTS_KEY = 'logDraft';
 
-/** The person or group whose "Log contact" was tapped. */
+/** The person, group, or visit whose "Log contact" was tapped. */
 export interface LogTarget {
-  kind: 'person' | 'group';
+  kind: 'person' | 'group' | 'visit';
+  /** For a visit, the sorted IDs of everyone there, with commas between. */
   id: string;
 }
 
@@ -35,17 +36,28 @@ export class LogDraftService {
       return newestFirst.at(0) ?? null;
     }
     const { kind, id } = startedFor;
-    const matches = ({ startedFor: from, details: { personIds } }: LogDraft): boolean => {
-      const startedHere = from?.kind === kind && from.id === id;
-      if (kind === 'group' || personIds.length === 0) {
-        return startedHere;
-      }
-      // A note about several people opens where it was started, if that still
-      // fits; otherwise from any of them, so it's never out of reach.
-      const elsewhere = from && (from.kind === 'group' || personIds.includes(from.id));
-      return personIds.includes(id) && (startedHere || !elsewhere || personIds.length === 1);
+    const startedHere = (draft: LogDraft): boolean => {
+      const from = draft.startedFor;
+      const people = peopleIn(draft);
+      return (
+        from?.kind === kind &&
+        from.id === id &&
+        (kind === 'group' ||
+          people.length === 0 ||
+          id.split(',').some((one) => people.includes(one)))
+      );
     };
-    return newestFirst.find(matches) ?? null;
+    // A note about several people opens where it was started, if that still
+    // fits; otherwise from any of them, so it's never out of reach. The same
+    // people may not be picked for a visit again, so its note always does.
+    const fromElsewhere = (draft: LogDraft): boolean => {
+      const from = draft.startedFor;
+      const people = peopleIn(draft);
+      const hasOwnPlace =
+        from?.kind === 'group' || (from?.kind === 'person' && people.includes(from.id));
+      return kind === 'person' && people.includes(id) && (!hasOwnPlace || people.length === 1);
+    };
+    return newestFirst.find(startedHere) ?? newestFirst.find(fromElsewhere) ?? null;
   }
 
   async save(draft: LogDraft): Promise<void> {
@@ -75,7 +87,14 @@ export class LogDraftService {
       );
       return personIds.length === 0 && draft.details.personIds.length > 0
         ? []
-        : [{ ...draft, details: { ...draft.details, personIds }, threads }];
+        : [
+            {
+              ...draft,
+              startedFor: withoutPerson(draft.startedFor, personId),
+              details: { ...draft.details, personIds },
+              threads,
+            },
+          ];
     });
     if (drafts.length > 0) {
       await this.write(remaining);
@@ -108,6 +127,20 @@ export class LogDraftService {
   private async write(drafts: readonly LogDraft[]): Promise<void> {
     await this.storage.putMeta({ key: DRAFTS_KEY, value: JSON.stringify(drafts) });
   }
+}
+
+/** So the note is still found when the others in a visit are picked again. */
+function withoutPerson(from: LogDraft['startedFor'], personId: string): LogTarget | null {
+  if (from?.kind !== 'visit') {
+    return from ?? null;
+  }
+  const others = from.id.split(',').filter((id) => id !== personId);
+  return others.length > 0 ? { ...from, id: others.join(',') } : null;
+}
+
+/** Who a note is about or, while a visit's has nobody selected, who was there. */
+function peopleIn({ startedFor: from, details: { personIds } }: LogDraft): string[] {
+  return personIds.length === 0 && from?.kind === 'visit' ? from.id.split(',') : personIds;
 }
 
 function remove(drafts: LogDraft[], id: string): boolean {

@@ -1,0 +1,114 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/people" text="People"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Visit</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list>
+    <ion-item>
+      <ion-select
+        label="Who'll be there"
+        labelPlacement="stacked"
+        placeholder="Choose people"
+        [multiple]="true"
+        [(ngModel)]="personIds"
+      >
+        @for (person of people(); track person.id) {
+          <ion-select-option [value]="person.id">{{ person.name }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+  </ion-list>
+  @if (groups().length > 0) {
+    <div class="group-chips">
+      @for (group of groups(); track group.id) {
+        <ion-chip
+          role="button"
+          tabindex="0"
+          [outline]="!hasEveryoneFrom(group)"
+          [color]="hasEveryoneFrom(group) ? 'primary' : undefined"
+          [attr.aria-pressed]="hasEveryoneFrom(group)"
+          (click)="toggleGroup(group)"
+          (keydown.enter)="toggleGroup(group)"
+        >
+          <ion-label>{{ group.name }}</ion-label>
+        </ion-chip>
+      }
+    </div>
+  }
+
+  @if (chosen().length > 0) {
+    @if (shared().length > 0) {
+      <ion-list>
+        <ion-list-header><ion-label>Shared</ion-label></ion-list-header>
+        @for (item of shared(); track item.thread.id) {
+          <ng-container [ngTemplateOutlet]="threadRow" [ngTemplateOutletContext]="{ item }" />
+        }
+      </ion-list>
+    }
+    @for (recap of recaps(); track recap.person.id) {
+      <ion-list>
+        <ion-list-header>
+          <ion-label>
+            <a class="person-link" [routerLink]="['/tabs/people', recap.person.id]">
+              {{ recap.person.name }}
+            </a>
+          </ion-label>
+        </ion-list-header>
+        <ion-item>
+          <ion-label class="ion-text-wrap">
+            <p>{{ recap.last }}</p>
+            @if (recap.person.facts) {
+              <div class="multiline">{{ recap.person.facts }}</div>
+            }
+          </ion-label>
+        </ion-item>
+        @for (item of recap.threads; track item.thread.id) {
+          <ng-container [ngTemplateOutlet]="threadRow" [ngTemplateOutletContext]="{ item }" />
+        }
+      </ion-list>
+    }
+    <ion-button
+      class="ion-margin"
+      expand="block"
+      routerLink="/tabs/people/log"
+      [queryParams]="logParams()"
+    >
+      Log contact
+    </ion-button>
+  } @else {
+    <p class="list-note">
+      Choose who you're about to see for a recap of what's going on with them, what you said you'd
+      do, and what's good to know.
+    </p>
+  }
+</ion-content>
+
+<ng-template #threadRow let-item="item">
+  @let thread = item.thread;
+  <ion-item
+    [routerLink]="['/tabs/people/thread', thread.id]"
+    [queryParams]="{ from: 'visit' }"
+    [detail]="true"
+  >
+    <ion-label class="ion-text-wrap">
+      {{ thread.title }}
+      @if (item.about) {
+        <p>{{ item.about }}</p>
+      }
+      @if (thread.kind === 'mine') {
+        <p>For you to do or tell them</p>
+      }
+      @if (thread.day) {
+        <p>{{ formatDay(thread.day) }}, {{ relativeDay(thread.day) }}</p>
+      }
+      @if (thread.updates.at(-1); as latest) {
+        <p>Latest: {{ latest.text }}</p>
+      }
+    </ion-label>
+  </ion-item>
+</ng-template>
