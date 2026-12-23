@@ -27,19 +27,29 @@ export function toDay(date: Date): string {
 /** Changes when the day does, so that whatever showed the old one updates. */
 const shownDay = signal(toDay(new Date()));
 
+const minuteOf = (at: number): number => Math.floor(at / 60_000);
+const shownMinute = signal(minuteOf(Date.now()));
+
+/** Pages and computed values that call this update every minute. */
+export function currentMinute(): Date {
+  shownMinute();
+  return new Date();
+}
+
 /** Pages and computed values that call this update when a new day starts. */
 export function today(): string {
   shownDay();
   return toDay(new Date());
 }
 
-/** The app can stay open overnight: notices a new day on return or while open (main.ts). */
-export function watchForNewDay(document: Document): void {
+/** The app can stay open overnight: notices the time on return or while open (main.ts). */
+export function watchTheClock(document: Document): void {
   const check = (): void => {
     shownDay.set(toDay(new Date()));
+    shownMinute.set(minuteOf(Date.now()));
   };
   document.addEventListener('visibilitychange', check);
-  setInterval(check, 60_000);
+  setInterval(check, 10_000);
 }
 
 /** "March 3, 1990", or "March 3" for `--MM-DD` (no year). */

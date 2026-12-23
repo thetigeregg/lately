@@ -37,6 +37,9 @@
           @for (reason of suggestion.reasons; track $index) {
             <p>{{ reason }}</p>
           }
+          @for (time of timesFor(suggestion); track time) {
+            <p>{{ time }}</p>
+          }
           <div class="card-actions">
             <ion-button routerLink="/tabs/people/log" [queryParams]="logParams(suggestion)">
               Log contact

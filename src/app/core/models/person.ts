@@ -17,6 +17,8 @@ export interface Person {
   /** `YYYY-MM-DD`, or `--MM-DD` when the year isn't known. */
   birthday: string | null;
   location: string;
+  /** Where they live, such as `Europe/Lisbon`, or null. */
+  timeZone: string | null;
   /** Lasting facts: gift ideas, allergies, touchy subjects. */
   facts: string;
   /** Days between catch-ups before they're suggested on Today. */
@@ -62,6 +64,7 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     kind,
     birthday: null,
     location: '',
+    timeZone: null,
     facts: '',
     rhythmDays: DEFAULT_RHYTHM_DAYS,
     estimatedCatchUp: null,

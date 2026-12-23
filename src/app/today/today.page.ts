@@ -29,6 +29,7 @@ import { daysBetween, relativeDay, toDay, today } from '../core/utils/day.util';
 import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
+import { timeThere } from '../core/utils/time-zone.util';
 import { PeopleService } from '../people/people.service';
 import { SettingsService } from '../settings/settings.service';
 import { COMING_UP_DAYS, nextBirthday, suggestPeople, type Suggestion } from './today-planner';
@@ -143,6 +144,22 @@ export class TodayPage {
 
   constructor() {
     addIcons({ create });
+  }
+
+  /** "It's 14:32 for Nina and Theo", for each time that isn't the time here. */
+  timesFor({ kind, target }: Suggestion): string[] {
+    const group = kind === 'group' ? this.groups.find(target.id) : undefined;
+    const person = this.people.find(target.id);
+    const members = group ? this.people.membersOf(group) : person ? [person] : [];
+    const names = new Map<string, string[]>();
+    for (const { name, timeZone } of members) {
+      const there = timeThere(timeZone);
+      if (there) {
+        names.set(there.time, [...(names.get(there.time) ?? []), name]);
+      }
+    }
+    const list = new Intl.ListFormat('en');
+    return [...names].map(([time, who]) => `It's ${time} for ${list.format(who)}`);
   }
 
   linkTo({ kind, target }: Suggestion): string[] {

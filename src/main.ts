@@ -24,7 +24,7 @@ import { StorageEngineFactory } from './app/core/data/storage-engine.factory';
 import { JournalService } from './app/journal/journal.service';
 import { NotificationsService } from './app/notifications/notifications.service';
 import { PeopleService } from './app/people/people.service';
-import { watchForNewDay } from './app/core/utils/day.util';
+import { watchTheClock } from './app/core/utils/day.util';
 import { SettingsService } from './app/settings/settings.service';
 import { showStartupError } from './app/startup-error';
 
@@ -37,7 +37,7 @@ bootstrapApplication(AppComponent, {
     // Everything that reads STORAGE_ENGINE waits for this.
     provideAppInitializer(async () => {
       const injector = inject(Injector);
-      watchForNewDay(inject(DOCUMENT));
+      watchTheClock(inject(DOCUMENT));
       await inject(StorageEngineFactory).initialize();
       // Looked up only now, because they inject STORAGE_ENGINE.
       await Promise.all([

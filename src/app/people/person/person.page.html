@@ -25,6 +25,10 @@
     </div>
     <p class="list-note">
       {{ lastCaughtUp() }}
+      @if (timeThere(); as there) {
+        <br />
+        It's {{ there.time }} there, {{ there.difference }}
+      }
       @if (group(); as group) {
         <br />
         In
