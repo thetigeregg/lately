@@ -27,3 +27,6 @@
 - 701719f feat(ai): add on-device model test screen
 - 91c633c chore: scaffold Lately app and tooling
 
+## v0.2.1 - 2026-12-23
+- dcf61e6 ci: let releases push to a protected main (#3)
+
