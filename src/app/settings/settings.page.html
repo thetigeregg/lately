@@ -94,6 +94,15 @@
   <p class="list-note">On the day, for people you keep in touch with.</p>
 
   <ion-list>
+    <ion-list-header>Notes</ion-list-header>
+    <ion-item routerLink="/tabs/settings/suggestions" [detail]="true">
+      <ion-label>Suggestions from Claude</ion-label>
+      <ion-note slot="end">{{ suggestionsOn() ? 'On' : 'Off' }}</ion-note>
+    </ion-item>
+  </ion-list>
+  <p class="list-note">Finds things to follow up on in a note, when you ask.</p>
+
+  <ion-list>
     <ion-list-header>Backup</ion-list-header>
     <ion-item routerLink="/tabs/settings/backup" [detail]="true">
       <ion-label>Back up</ion-label>

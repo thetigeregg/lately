@@ -46,9 +46,15 @@ There is no deployed web version and, for now, no over-the-air updates.
 
 ## Decisions
 
-### No AI (2026-12-22)
+### Suggestions from Claude (2026-12-23)
 
-Apple's on-device model was tested at pulling threads and people out of notes, on an iPhone 16 Pro with 15 made-up notes. It got 13 of 23 threads completely right; the rest had a wrong detail, usually the date, or were missed. That's not reliable enough to be worth confirming every suggestion, and a cloud model would mean sending private notes off the phone.
+Claude was tested on the same 15 made-up notes as Apple's model below. Haiku 5.5, Sonnet 5.6, and Opus 5.6 all found essentially every thread, with and without placeholders for names, so the cheapest one is used. A note costs a few hundredths of a cent.
+
+The app calls the Claude API directly with my own key, so there's still no server. The key is kept by `KeychainPlugin.swift`, readable only on this phone while it's unlocked. Everything about it is in `src/app/suggestions`.
+
+### No on-device AI (2026-12-22)
+
+Apple's on-device model was tested at pulling threads and people out of notes, on an iPhone 16 Pro with 15 made-up notes. It got 13 of 23 threads completely right; the rest had a wrong detail, usually the date, or were missed. That's not reliable enough to be worth confirming every suggestion.
 
 The test screen and prompt are in git history (commit `434422d`), in case a later model is worth another look.
 

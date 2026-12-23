@@ -58,7 +58,43 @@
         [(ngModel)]="note"
       />
     </ion-item>
+    @if (suggestionsOn()) {
+      <ion-item lines="none">
+        <ion-button slot="start" fill="clear" [disabled]="!canSuggest()" (click)="suggest()">
+          {{ suggesting() ? 'Reading your note…' : 'Suggest follow-ups' }}
+        </ion-button>
+      </ion-item>
+    }
   </ion-list>
+
+  @if (suggested(); as result) {
+    <ion-list>
+      <ion-list-header>
+        <ion-label>Suggestions</ion-label>
+        <ion-button (click)="showWhatWasSent()">What was sent</ion-button>
+      </ion-list-header>
+      @for (suggestion of result.suggestions; track suggestion) {
+        <ion-item>
+          <ion-label class="ion-text-wrap">
+            <h2>{{ suggestion.title }}</h2>
+            <p>{{ describe(suggestion) }}</p>
+          </ion-label>
+          <ion-button
+            slot="end"
+            fill="clear"
+            [attr.aria-label]="'Add ' + suggestion.title"
+            (click)="addSuggestion(suggestion)"
+          >
+            Add
+          </ion-button>
+        </ion-item>
+      } @empty {
+        <ion-item>
+          <ion-label color="medium">Nothing more to add.</ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  }
 
   <ion-list>
     <ion-list-header>

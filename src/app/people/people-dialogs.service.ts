@@ -16,6 +16,10 @@ export class PeopleDialogsService {
     ]);
   }
 
+  async tell(header: string, message: string): Promise<void> {
+    await this.present(header, message, [{ text: 'OK', role: 'cancel' }]);
+  }
+
   /** Runs something and says so, under `failure`, if it didn't work. Returns whether it did. */
   async attempt(change: () => Promise<unknown>, failure = "Couldn't save"): Promise<boolean> {
     try {
@@ -31,18 +35,28 @@ export class PeopleDialogsService {
 
   /**
    * Asks for a new person's name and, given `connectedTo`, how they're
-   * connected. Returns their ID, or null if canceled or not saved.
+   * connected, which can be `filledIn` to be checked. Returns their ID, or null if canceled or not saved.
    */
-  async addSomeoneNew(connectedTo: string | null, kind: PersonKind): Promise<string | null> {
+  async addSomeoneNew(
+    connectedTo: string | null,
+    kind: PersonKind,
+    filledIn = { name: '', relation: '' }
+  ): Promise<string | null> {
     const other = connectedTo ? this.people.find(connectedTo) : undefined;
     const alert = await this.alerts.create({
       header: 'Someone new',
       inputs: [
-        { name: 'name', placeholder: 'Name', attributes: { autocapitalize: 'words' } },
+        {
+          name: 'name',
+          value: filledIn.name,
+          placeholder: 'Name',
+          attributes: { autocapitalize: 'words' },
+        },
         ...(other
           ? [
               {
                 name: 'relation',
+                value: filledIn.relation,
                 placeholder: `${other.name}'s friend, sister, boss…`,
                 attributes: { autocapitalize: 'off' },
               },
@@ -84,7 +98,12 @@ export class PeopleDialogsService {
     message: string,
     buttons: { text: string; role: string }[]
   ): Promise<boolean> {
-    const alert = await this.alerts.create({ header, message, buttons });
+    const alert = await this.alerts.create({
+      header,
+      message,
+      buttons,
+      cssClass: 'multiline-alert',
+    });
     await alert.present();
     return (await alert.onDidDismiss()).role === 'destructive';
   }

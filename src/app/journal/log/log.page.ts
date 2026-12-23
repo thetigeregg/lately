@@ -33,10 +33,17 @@ import {
 } from '@ionic/angular';
 import type { InteractionDetails, ThreadDetails } from '../../core/models/journal';
 import type { ContactMethod } from '../../core/models/person';
-import { today } from '../../core/utils/day.util';
+import { formatDay, today } from '../../core/utils/day.util';
+import { searchable } from '../../core/utils/text.util';
 import { GroupsService } from '../../groups/groups.service';
 import { PeopleDialogsService } from '../../people/people-dialogs.service';
 import { PeopleService } from '../../people/people.service';
+import { ClaudeKeyService } from '../../suggestions/claude-key.service';
+import {
+  SuggestionsService,
+  type Suggestion,
+  type SuggestionResult,
+} from '../../suggestions/suggestions.service';
 import { JournalService } from '../journal.service';
 import { LogDraftService, type LogDraft, type LogTarget } from '../log-draft.service';
 
@@ -77,6 +84,7 @@ export class LogPage {
   private readonly drafts = inject(LogDraftService);
   private readonly dialogs = inject(PeopleDialogsService);
   private readonly nav = inject(NavController);
+  private readonly suggestions = inject(SuggestionsService);
 
   readonly interactionId = input<string>();
   /** Who to start with, from `?person=`. */
@@ -100,6 +108,24 @@ export class LogPage {
   readonly threads = signal<ThreadDetails[]>([]);
   readonly draftRestored = signal(false);
   readonly saving = signal(false);
+
+  readonly suggestionsOn = inject(ClaudeKeyService).hasKey;
+  readonly suggesting = signal(false);
+  /** What Claude found and I haven't added yet; null before asking. */
+  readonly suggested = signal<SuggestionResult | null>(null);
+  readonly canSuggest = computed(
+    () =>
+      this.ready() &&
+      !this.suggesting() &&
+      this.personIds().length > 0 &&
+      this.day() !== '' &&
+      this.note().trim() !== ''
+  );
+  /** Changes when the page moves on to another note, whose suggestions these aren't. */
+  private noteShown = 0;
+  private visible = true;
+  /** Who was in Lately when I asked. Names that didn't match them then still don't. */
+  private knownWhenAsked = new Set<string>();
   private readonly ready = signal(false);
   private draftId = crypto.randomUUID() as string;
   private startedFor: LogTarget | null = null;
@@ -178,6 +204,7 @@ export class LogPage {
 
   /** Still open from an earlier day, with nothing written yet: it's about today. */
   ionViewWillEnter(): void {
+    this.visible = true;
     if (this.day() === this.openedOn && !this.interactionId() && !hasContent(this.state())) {
       this.day.set(today());
       this.openedOn = today();
@@ -186,6 +213,7 @@ export class LogPage {
 
   /** Leaving before the delay is up must not lose the last words. */
   ionViewWillLeave(): void {
+    this.visible = false;
     this.keepDraft();
   }
 
@@ -210,6 +238,119 @@ export class LogPage {
 
   removeThread(index: number): void {
     this.threads.update((threads) => threads.filter((_, i) => i !== index));
+  }
+
+  /** Sends the note to Claude, with names replaced. */
+  async suggest(): Promise<void> {
+    if (!this.canSuggest()) {
+      return;
+    }
+    const shown = this.noteShown;
+    const known = new Set(this.peopleService.people().map(({ id }) => id));
+    this.suggesting.set(true);
+    await this.dialogs.attempt(async () => {
+      try {
+        const result = await this.suggestions.suggest(this.note(), this.personIds(), this.day());
+        if (shown === this.noteShown) {
+          this.knownWhenAsked = known;
+          this.suggested.set({
+            ...result,
+            suggestions: result.suggestions.filter((found) => !this.isTracked(found)),
+          });
+        }
+      } catch (error: unknown) {
+        // Not worth interrupting whatever I'm doing by now.
+        if (shown === this.noteShown && this.visible) {
+          throw error;
+        }
+      }
+    }, 'No suggestions');
+    if (shown === this.noteShown) {
+      this.suggesting.set(false);
+    }
+  }
+
+  /** "About Mia (new)", with the day if there is one. */
+  describe(suggestion: Suggestion): string {
+    const { name, kind, day } = suggestion;
+    const known = this.peopleService.find(this.personFor(suggestion))?.name;
+    const who = known ?? (suggestion.who === 'several' ? `${name} (choose who)` : `${name} (new)`);
+    return [kind === 'mine' ? `For me to do, about ${who}` : `About ${who}`, day && formatDay(day)]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  /** Someone new is added first, once I've checked who they are. */
+  async addSuggestion(suggestion: Suggestion): Promise<void> {
+    const { title, kind, day, name, relation, relatedToId } = suggestion;
+    const unclear = suggestion.who === 'several';
+    const personId =
+      this.personFor(suggestion) ||
+      (!unclear &&
+        (await this.dialogs.addSomeoneNew(
+          relatedToId ?? this.personIds().at(0) ?? null,
+          'context',
+          {
+            name,
+            relation,
+          }
+        )));
+    if (!personId && !unclear) {
+      return;
+    }
+    // Without a person, the entry can't be saved until I choose one.
+    this.threads.update((threads) => [...threads, { personId: personId || '', kind, title, day }]);
+    this.suggested.update(
+      (result) =>
+        result && {
+          ...result,
+          suggestions: result.suggestions
+            .filter((other) => other !== suggestion)
+            // More news about the same new person.
+            .map((other) =>
+              personId && other.who === 'new' && other.name === name && !other.sharedName
+                ? { ...other, personId }
+                : other
+            ),
+        }
+    );
+  }
+
+  /** Who it's about, including someone I've added by hand since. */
+  private personFor({ personId, who, name, sharedName }: Suggestion): string {
+    if (personId || who !== 'new' || sharedName) {
+      return personId;
+    }
+    const added = this.peopleService
+      .people()
+      .filter(
+        (person) =>
+          !this.knownWhenAsked.has(person.id) && searchable(person.name) === searchable(name)
+      );
+    return added.length === 1 ? added[0].id : '';
+  }
+
+  /** Already in this entry, or being followed. */
+  private isTracked({ personId, kind, title, day }: Suggestion): boolean {
+    const wordsIn = (text: string): string[] =>
+      searchable(text)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word.length > 3);
+    const theirs = personId ? this.journal.openThreads(personId) : [];
+    return [...this.threads(), ...theirs].some(
+      (thread) =>
+        personId !== '' &&
+        thread.personId === personId &&
+        thread.kind === kind &&
+        (searchable(thread.title) === searchable(title) ||
+          (day !== null &&
+            thread.day === day &&
+            wordsIn(thread.title).some((word) => wordsIn(title).includes(word))))
+    );
+  }
+
+  async showWhatWasSent(): Promise<void> {
+    await this.dialogs.tell('Your note, as sent', this.suggested()?.sent ?? '');
   }
 
   async addPersonToLog(): Promise<void> {
@@ -319,6 +460,9 @@ export class LogPage {
   }
 
   private show(details: InteractionDetails, threads: ThreadDetails[]): void {
+    this.noteShown++;
+    this.suggesting.set(false);
+    this.suggested.set(null);
     this.personIds.set(details.personIds);
     this.method.set(details.method);
     this.day.set(details.day);

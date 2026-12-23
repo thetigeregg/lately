@@ -103,3 +103,7 @@ ion-input[type='time'] {
   padding: calc(env(safe-area-inset-top) + 24px) 24px 24px;
   font-family: -apple-system, system-ui, sans-serif;
 }
+
+.multiline-alert .alert-message {
+  white-space: pre-line;
+}
