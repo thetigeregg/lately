@@ -123,6 +123,14 @@ describe('SettingsPage', () => {
     expect(target.value).toBe('10:30');
   });
 
+  it('turns on news reminders, for the day or the day after', async () => {
+    await page.toggle('news', changed({ checked: true }));
+    await page.setNewsDay(changed({ value: 'dayAfter' }));
+    await page.setTime('news', changed({ value: '10:00' }));
+    expect(page.news()).toEqual({ enabled: true, time: '10:00', when: 'dayAfter' });
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+  });
+
   it('goes back to the old value when saving fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     storage.putSettings.mockRejectedValue(new Error('disk full'));

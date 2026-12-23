@@ -94,6 +94,35 @@
   <p class="list-note">On the day, for people you keep in touch with.</p>
 
   <ion-list>
+    <ion-list-header>News with a date</ion-list-header>
+    <ion-item>
+      <ion-toggle [checked]="news().enabled" (ionChange)="toggle('news', $event)">
+        News reminders
+      </ion-toggle>
+    </ion-item>
+    @if (news().enabled) {
+      <ion-item>
+        <ion-select label="When" [value]="news().when" (ionChange)="setNewsDay($event)">
+          <ion-select-option value="dayOf">On the day</ion-select-option>
+          <ion-select-option value="dayAfter">The day after</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          label="Time"
+          type="time"
+          class="ion-text-right"
+          [value]="news().time"
+          (ionChange)="setTime('news', $event)"
+        />
+      </ion-item>
+    }
+  </ion-list>
+  <p class="list-note">
+    For things like a surgery or an interview. Skipped if you've already caught up that day.
+  </p>
+
+  <ion-list>
     <ion-list-header>Notes</ion-list-header>
     <ion-item routerLink="/tabs/settings/suggestions" [detail]="true">
       <ion-label>Suggestions from Claude</ion-label>
