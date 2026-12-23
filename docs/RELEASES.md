@@ -35,11 +35,11 @@ Claude reviews pull requests and answers `@claude` mentions. Both need the repos
 
 ## Pushing releases to a protected `main`
 
-`main` only accepts pull requests, but each release pushes a version commit. The sister apps' GitHub App is allowed past that rule. To set it up here:
+`main` only accepts pull requests, but each release pushes a version commit. A GitHub App of Lately's own, `lately-release-bot`, is allowed past that rule, as in the sister apps, which each have their own bot. It needs:
 
-1. Give the app access to this repo: GitHub → Settings → Applications → Configure → Repository access.
-2. Add its private key as the repository secret `AUTOCOMMIT_APP_PRIVATE_KEY` (not in the environment).
-3. Set the repository variable `AUTOCOMMIT_CLIENT_ID` to the same value as in the sister apps.
-4. Only then add the rules for `main`, with the app as a bypass actor.
+- Repository permission **Contents: Read and write**, installed on this repo only
+- Its private key (the `.pem` file as it is) in the repository secret `AUTOCOMMIT_APP_PRIVATE_KEY`
+- Its App ID in the repository variable `AUTOCOMMIT_CLIENT_ID`
+- A place in the bypass list of the `main` rules
 
 Without the variable, releases push with the workflow's own token, which works only while `main` has no rules.
