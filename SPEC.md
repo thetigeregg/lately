@@ -19,8 +19,8 @@ It is a personal app for one user, on iPhone (currently a 16 Pro), and will neve
 - **Low upkeep.** It should still be useful when I'm being lazy about it.
 - **Encourage, don't guilt.** No streaks, scores, or red overdue badges.
 - **Give a reason, not just a timer.** Nudges use what's going on in someone's life when possible.
-- **Private.** Data leaves the phone only as a locked backup file that I save myself. No server, no iCloud backup.
-- **I decide what's worth tracking.** The app doesn't interpret my notes.
+- **Private.** Data leaves the phone only as a locked backup file that I save myself, or as a note I ask Claude to read. No server, no iCloud backup.
+- **I decide what's worth tracking.** Claude can suggest things from a note when I ask, but only what I add is kept.
 
 ## Core loop
 
@@ -84,6 +84,13 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 - Calls and visits reset the clock. For messages, I choose between a real catch-up (resets) and a quick hello (doesn't).
 - The original note is always kept.
 
+## Suggestions
+
+- Off until I enter my own Claude API key in Settings. The key stays in the iPhone's Keychain, out of app data and backups.
+- Under a note, one tap sends it to Claude (Haiku 5.5), which suggests follow-ups with a person and date. Each is added with a tap; someone new is checked with me first.
+- Names of people in Lately are replaced with placeholders before sending, and put back in the answer. Other names and details are sent as written. I can see the note as it was sent.
+- Nothing is sent on its own.
+
 ## Nudges
 
 - Each keep-in-touch person or group has a rhythm: weekly, monthly, quarterly, or custom.
@@ -101,7 +108,7 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 3. **Person:** recap, open threads, connections, facts, and history.
 4. **Visit:** a recap for seeing several people at once, in a group or not. What they share comes first, then each person's news, my promises, and what's good to know. The choice isn't stored. Logging starts with everyone there.
 5. **Capture:** reachable from anywhere.
-6. **Settings:** nudge timing and backup.
+6. **Settings:** nudge timing, suggestions, and backup.
 
 ## Data and security
 
@@ -112,7 +119,6 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 
 ## Not in the first version
 
-- AI suggestions (tested and dropped; see [decisions](docs/ARCHITECTURE.md#decisions))
 - Sharing with a partner or other users
 - Starting calls or messages from the app (I use a different platform for each person)
 - Automatic call or text tracking (iOS restricts access to that history)

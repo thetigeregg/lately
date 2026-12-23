@@ -82,6 +82,10 @@ export const routes: Routes = [
         path: 'settings/restore',
         loadComponent: () => import('./backup/restore/restore.page').then((m) => m.RestorePage),
       },
+      {
+        path: 'settings/suggestions',
+        loadComponent: () => import('./suggestions/key/key.page').then((m) => m.ClaudeKeyPage),
+      },
       { path: '', redirectTo: '/tabs/today', pathMatch: 'full' },
     ],
   },

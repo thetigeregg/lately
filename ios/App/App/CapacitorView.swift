@@ -12,6 +12,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class BridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         if let bridge {
+            bridge.registerPluginInstance(KeychainPlugin())
             LaunchNotificationTap.shared.handOver(to: bridge.notificationRouter)
         }
     }

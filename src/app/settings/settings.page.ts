@@ -9,6 +9,7 @@ import {
   IonLabel,
   IonList,
   IonListHeader,
+  IonNote,
   IonRouterLink,
   IonSelect,
   IonSelectOption,
@@ -23,6 +24,7 @@ import { BackupService } from '../backup/backup.service';
 import { relativeDay, toDay } from '../core/utils/day.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
+import { ClaudeKeyService } from '../suggestions/claude-key.service';
 import { SettingsService, type SettingsChange } from './settings.service';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -40,6 +42,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
     IonLabel,
     IonList,
     IonListHeader,
+    IonNote,
     IonRouterLink,
     IonSelect,
     IonSelectOption,
@@ -56,6 +59,8 @@ export class SettingsPage {
   private readonly alerts = inject(AlertController);
 
   private readonly backups = inject(BackupService);
+
+  readonly suggestionsOn = inject(ClaudeKeyService).hasKey;
 
   readonly lastBackup = computed(() => {
     const at = this.backups.lastBackup();

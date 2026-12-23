@@ -29,8 +29,10 @@
 		C0BB2A7339F015A6906FD741 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BCFFACA414D38DF39EC2CEDF /* PrivacyInfo.xcprivacy */; };
 		A3FE550877FE4C5EAD62439E /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3721664011614E228A74E7B5 /* App.swift */; };
 		4DF7532A8AA04C0797CCE417 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1BA663B535442DA8F28297 /* CapacitorView.swift */; };
+		7A31C0D45E8B4F6290C1D7E3 /* KeychainPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A31C0D45E8B4F6290C1D7E2 /* KeychainPlugin.swift */; };
 		E1F17CFC78D6792B8F6B02FA /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3721664011614E228A74E7B5 /* App.swift */; };
 		EBD69BEA2FAB22763DE1306A /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1BA663B535442DA8F28297 /* CapacitorView.swift */; };
+		7A31C0D45E8B4F6290C1D7E4 /* KeychainPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A31C0D45E8B4F6290C1D7E2 /* KeychainPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +57,7 @@
 		BCFFACA414D38DF39EC2CEDF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3721664011614E228A74E7B5 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		6B1BA663B535442DA8F28297 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
+		7A31C0D45E8B4F6290C1D7E2 /* KeychainPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +119,7 @@
 				BCFFACA414D38DF39EC2CEDF /* PrivacyInfo.xcprivacy */,
 				3721664011614E228A74E7B5 /* App.swift */,
 				6B1BA663B535442DA8F28297 /* CapacitorView.swift */,
+				7A31C0D45E8B4F6290C1D7E2 /* KeychainPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -246,6 +250,7 @@
 				548E922E7FE5069569EB3134 /* SceneDelegate.swift in Sources */,
 				A3FE550877FE4C5EAD62439E /* App.swift in Sources */,
 				4DF7532A8AA04C0797CCE417 /* CapacitorView.swift in Sources */,
+				7A31C0D45E8B4F6290C1D7E3 /* KeychainPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -257,6 +262,7 @@
 				01F83DFDA176CD253A098744 /* SceneDelegate.swift in Sources */,
 				E1F17CFC78D6792B8F6B02FA /* App.swift in Sources */,
 				EBD69BEA2FAB22763DE1306A /* CapacitorView.swift in Sources */,
+				7A31C0D45E8B4F6290C1D7E4 /* KeychainPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

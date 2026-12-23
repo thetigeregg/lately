@@ -7,10 +7,13 @@ import { newPersonDetails, type Person } from '../core/models/person';
 import { today } from '../core/utils/day.util';
 import { PeopleService } from '../people/people.service';
 import { JournalService } from './journal.service';
+import { ClaudeService } from '../suggestions/claude.service';
+import type { Suggestion } from '../suggestions/suggestions.service';
 import { LogPage } from './log/log.page';
 import { ThreadPage } from './thread/thread.page';
 
 const nav = { navigateBack: vi.fn() };
+const claude = { readNote: vi.fn((_message: string) => Promise.resolve('')) };
 const meta = new Map<string, MetaEntry>();
 const saved = (): Promise<void> => Promise.resolve();
 const storage = {
@@ -62,6 +65,7 @@ describe('journal pages', () => {
         { provide: STORAGE_ENGINE, useValue: storage },
         { provide: NavController, useValue: nav },
         { provide: AlertController, useValue: alerts },
+        { provide: ClaudeService, useValue: claude },
       ],
     });
     for (const page of [LogPage, ThreadPage]) {
@@ -260,5 +264,137 @@ describe('journal pages', () => {
     expect(journal.openThreads(sam.id)).toHaveLength(1);
     await (await open(ThreadPage, { threadId })).remove();
     expect(journal.findThread(threadId)).toBeUndefined();
+  });
+
+  it('log adds what Claude suggests only when tapped, with new people checked first', async () => {
+    claude.readNote.mockResolvedValue(
+      JSON.stringify({
+        news: [
+          { person: 'Person1', what: 'Closing on the house', day: '2027-01-08' },
+          { person: 'Mia', what: 'Moving back from Spain', day: null },
+          { person: 'Mia', what: 'Looking for a job', day: null },
+        ],
+        myPromises: [],
+        people: [{ name: 'Mia', relatedTo: 'Person1', relation: 'sister' }],
+      })
+    );
+    const page = await open(LogPage, { person: sam.id });
+    expect(page.canSuggest()).toBe(false);
+    page.note.set("Sam is closing on the house. Sam's sister Mia is back from Spain.");
+    await page.suggest();
+    expect(claude.readNote.mock.calls[0][0]).toContain("Person1's sister Mia");
+    expect(page.suggested()?.suggestions.map((s) => page.describe(s))).toEqual([
+      'About Sam · January 8, 2027',
+      'About Mia (new)',
+      'About Mia (new)',
+    ]);
+    expect(page.threads()).toEqual([]);
+
+    const next = (): Suggestion => page.suggested()?.suggestions[0] as Suggestion;
+    await page.addSuggestion(next());
+    expect(page.threads()).toEqual([
+      { personId: sam.id, kind: 'theirs', title: 'Closing on the house', day: '2027-01-08' },
+    ]);
+
+    alertResult = { role: 'cancel' };
+    await page.addSuggestion(next());
+    expect(page.threads()).toHaveLength(1);
+    alertResult = { role: 'add', data: { values: { name: 'Mia', relation: 'sister' } } };
+    await page.addSuggestion(next());
+    const mia = people.search('Mia')[0];
+    expect(people.connectionsOf(sam.id)).toMatchObject([{ name: 'Mia', role: 'sister' }]);
+    // Her other news doesn't ask who she is again.
+    expect(next().personId).toBe(mia.id);
+    await page.addSuggestion(next());
+    expect(people.search('Mia')).toHaveLength(1);
+    expect(page.suggested()?.suggestions).toEqual([]);
+  });
+
+  it("log doesn't show suggestions for a note it has moved on from", async () => {
+    let answer: (reply: string) => void = () => undefined;
+    claude.readNote.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const page = await open(LogPage, { person: sam.id });
+    page.note.set('Old');
+    const asking = page.suggest();
+    await page.discardDraft();
+    answer(
+      '{"news":[{"person":"Person1","what":"Old news","day":null}],"myPromises":[],"people":[]}'
+    );
+    await asking;
+    expect([page.suggested(), page.suggesting()]).toEqual([null, false]);
+  });
+
+  it('log leaves unclear people to me, and skips what is already followed', async () => {
+    for (const name of ['Chris Ames', 'Chris Boyd']) {
+      await people.add(newPersonDetails(name, 'context'));
+    }
+    await journal.addThread({ personId: sam.id, kind: 'theirs', title: 'New job', day: null });
+    claude.readNote.mockResolvedValue(
+      JSON.stringify({
+        news: [
+          { person: 'Person1', what: 'New job', day: null },
+          { person: 'Person2', what: 'Surgery', day: null },
+          { person: 'Mia', what: 'Moving', day: null },
+          { person: 'Max', what: 'School', day: null },
+          { person: 'Max', what: 'Operation', day: null },
+        ],
+        myPromises: [],
+        people: [
+          { name: 'Mia', relatedTo: null, relation: null },
+          { name: 'Max', relatedTo: 'Person1', relation: 'son' },
+          { name: 'Max', relatedTo: 'Mia', relation: 'son' },
+        ],
+      })
+    );
+    const page = await open(LogPage, { person: sam.id });
+    page.note.set('Chris is having surgery. Mia is moving.');
+    await page.suggest();
+    const shown = (): string[] =>
+      (page.suggested()?.suggestions ?? []).map((suggestion) => page.describe(suggestion));
+    expect(shown()).toEqual([
+      'About Chris (choose who)',
+      'About Mia (new)',
+      'About Max (new)',
+      'About Max (new)',
+    ]);
+    const first = (): Suggestion => page.suggested()?.suggestions[0] as Suggestion;
+    await page.addSuggestion(first());
+    expect(page.threads()).toMatchObject([{ personId: '', title: 'Surgery' }]);
+    expect(page.canSave()).toBe(false);
+
+    // Added by hand in the meantime.
+    const mia = await people.add(newPersonDetails('Mia', 'keepInTouch'));
+    expect(shown()[0]).toBe('About Mia');
+    await page.addSuggestion(first());
+    expect(page.threads()[1].personId).toBe(mia.id);
+
+    alertResult = { role: 'add', data: { values: { name: 'Max' } } };
+    await page.addSuggestion(first());
+    expect(first().personId).toBe('');
+  });
+
+  it("log doesn't take someone else's mom for mine", async () => {
+    await people.add(newPersonDetails('Mom', 'keepInTouch'));
+    claude.readNote.mockResolvedValue(
+      '{"news":[{"person":"mom","what":"Surgery","day":null}],"myPromises":[],"people":[]}'
+    );
+    const page = await open(LogPage, { person: sam.id });
+    page.note.set('His mom is having surgery');
+    await page.suggest();
+    expect(page.suggested()?.suggestions.map((s) => page.describe(s))).toEqual(['About mom (new)']);
+  });
+
+  it("log doesn't report a failure once I've left", async () => {
+    const present = vi.spyOn(alerts, 'create');
+    claude.readNote.mockRejectedValue(new Error('No connection'));
+    const page = await open(LogPage, { person: sam.id });
+    page.note.set('Hi');
+    const asking = page.suggest();
+    page.ionViewWillLeave();
+    await asking;
+    expect(present).not.toHaveBeenCalled();
+    page.ionViewWillEnter();
+    await page.suggest();
+    expect(present).toHaveBeenCalledOnce();
   });
 });

@@ -27,6 +27,7 @@ import { PeopleService } from './app/people/people.service';
 import { watchTheClock } from './app/core/utils/day.util';
 import { SettingsService } from './app/settings/settings.service';
 import { showStartupError } from './app/startup-error';
+import { ClaudeKeyService } from './app/suggestions/claude-key.service';
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -46,6 +47,7 @@ bootstrapApplication(AppComponent, {
         injector.get(SettingsService).load(),
         injector.get(GroupsService).load(),
         injector.get(BackupService).load(),
+        injector.get(ClaudeKeyService).load(),
       ]);
       injector.get(NotificationsService).start();
     }),

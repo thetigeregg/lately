@@ -1,0 +1,46 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/settings" text="Settings"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Suggestions</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <p class="list-note">
+    Claude can read a note you've written and suggest what to follow up on. It only does so when you
+    ask, and nothing is added until you tap it.
+  </p>
+  <p class="list-note">
+    The note is sent to Anthropic. Names of people in Lately are replaced first, such as "Person1".
+    Anyone else's name, and everything else in the note, is sent as you wrote it.
+  </p>
+
+  @if (hasKey()) {
+    <p class="list-note">Suggestions are on. Your key is kept on this phone, not in backups.</p>
+    <ion-button class="ion-margin" expand="block" fill="clear" color="danger" (click)="remove()">
+      Turn off
+    </ion-button>
+  } @else {
+    <ion-list>
+      <ion-item>
+        <ion-input
+          label="Claude API key"
+          labelPlacement="stacked"
+          type="password"
+          autocomplete="off"
+          placeholder="sk-ant-…"
+          [(ngModel)]="entered"
+        />
+      </ion-item>
+    </ion-list>
+    <p class="list-note">
+      Create one in the Claude Console, under API keys. It's kept on this phone, not in backups. A
+      note costs well under a cent.
+    </p>
+    <ion-button class="ion-margin" expand="block" [disabled]="!canSave()" (click)="save()">
+      {{ busy() ? 'Checking…' : 'Turn on' }}
+    </ion-button>
+  }
+</ion-content>
