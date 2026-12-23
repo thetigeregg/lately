@@ -91,15 +91,18 @@ export class PeopleService {
 
   /** Their name, with who they are to someone else for context people: "Leo, Nina's child". */
   describe(person: Person): string {
-    if (person.kind === 'keepInTouch') {
-      return person.name;
-    }
+    const who = person.kind === 'context' ? this.whoIs(person) : '';
+    return who ? `${person.name}, ${who}` : person.name;
+  }
+
+  /** Who they are to the first person they're connected to, such as "Nina's child", or empty. */
+  whoIs(person: Person): string {
     const link = this.connectionsOf(person.id).find((connection) => connection.person);
     const role =
       link?.person &&
       this.connectionsOf(link.person.id).find((c) => c.relationshipId === link.relationshipId)
         ?.role;
-    return link && role ? `${person.name}, ${link.name}'s ${role}` : person.name;
+    return link && role ? `${link.name}'s ${role}` : '';
   }
 
   /** What's going on with them, then with the people connected to them. */

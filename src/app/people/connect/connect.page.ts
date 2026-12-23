@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBackButton,
@@ -16,11 +25,12 @@ import {
   NavController,
 } from '@ionic/angular';
 import { newPersonDetails } from '../../core/models/person';
-import { ME_ID, RELATIONSHIP_TYPES, type RelationshipType } from '../../core/models/relationship';
+import { ME_ID, RELATION_CHOICES, relationFromWords } from '../../core/models/relationship';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
 
 const NEW_PERSON = 'new';
+const CUSTOM = 'custom';
 
 /** Connects the route's person to me, someone else, or someone new. */
 @Component({
@@ -50,12 +60,22 @@ export class ConnectPage {
 
   readonly newPerson = NEW_PERSON;
   readonly me = ME_ID;
-  readonly types = RELATIONSHIP_TYPES;
+  readonly custom = CUSTOM;
+  readonly choices = RELATION_CHOICES;
 
   readonly id = input.required<string>();
   readonly otherId = signal<string | null>(null);
   readonly newName = signal('');
-  readonly type = signal<RelationshipType | null>(null);
+  /** The neutral word of a choice, or `custom`. */
+  readonly type = signal<string | null>(null);
+  readonly choice = computed(() => RELATION_CHOICES.find(({ name }) => name === this.type()));
+  /** One of the choice's words for each side, such as "aunt" and "nephew". */
+  readonly word = signal('');
+  readonly reverseWord = signal('');
+  private readonly wordSelect = viewChild<string, ElementRef<HTMLIonSelectElement>>('wordSelect', {
+    read: ElementRef,
+  });
+  private askForWord = false;
   readonly label = signal('');
   readonly reverseLabel = signal('');
   readonly saving = signal(false);
@@ -92,8 +112,24 @@ export class ConnectPage {
       this.otherId() !== null &&
       (this.otherId() !== NEW_PERSON || this.newName().trim().length > 0) &&
       this.type() !== null &&
-      (this.type() !== 'custom' || this.label().trim().length > 0)
+      (this.type() !== CUSTOM || this.label().trim().length > 0)
   );
+
+  chooseType(type: string): void {
+    this.type.set(type);
+    const choice = this.choice();
+    this.word.set(choice?.words[0] ?? '');
+    this.reverseWord.set(choice?.reverseWords[0] ?? '');
+    this.askForWord = (choice?.words.length ?? 0) > 1;
+  }
+
+  /** Once the first list has closed, so that two aren't open at the same time. */
+  async offerWords(): Promise<void> {
+    if (this.askForWord) {
+      this.askForWord = false;
+      await this.wordSelect()?.nativeElement.open();
+    }
+  }
 
   async save(): Promise<void> {
     const otherId = this.otherId();
@@ -102,12 +138,11 @@ export class ConnectPage {
       return;
     }
     this.saving.set(true);
-    const relationship = {
-      toId: this.id(),
-      type,
-      label: this.label(),
-      reverseLabel: this.reverseLabel(),
-    };
+    const relation =
+      type === CUSTOM
+        ? ({ type: CUSTOM, label: this.label(), reverseLabel: this.reverseLabel() } as const)
+        : relationFromWords(this.word(), this.reverseWord());
+    const relationship = { ...relation, toId: this.id() };
     const saved = await this.dialogs.attempt(() =>
       otherId === NEW_PERSON
         ? this.people.addConnected(newPersonDetails(this.newName(), 'context'), relationship)

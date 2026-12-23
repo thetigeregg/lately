@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActionSheetController, AlertController, NavController } from '@ionic/angular';
 import { vi } from 'vitest';
 import { newPersonDetails, type Person } from '../core/models/person';
-import { ME_ID } from '../core/models/relationship';
+import { ME_ID, relationFromWords } from '../core/models/relationship';
 import { today } from '../core/utils/day.util';
 import { GroupsService } from '../groups/groups.service';
 import { JournalService } from '../journal/journal.service';
@@ -76,19 +76,24 @@ describe('people pages', () => {
     });
   });
 
-  it('list shows people to keep in touch with, and everyone when searching', async () => {
-    await people.add(newPersonDetails('Dave', 'context'));
+  it('list shows people to keep in touch with, then those who are context only', async () => {
+    const dave = await people.add(newPersonDetails('Dave', 'context'));
+    await people.connect({ ...relationFromWords('nephew', 'aunt'), fromId: dave.id, toId: sam.id });
     const page = open(PeoplePage);
     expect(page.shown().map((p) => p.name)).toEqual(['Sam']);
-    expect(page.contextCount()).toBe(1);
+    expect(page.shownContext().map((p) => p.name)).toEqual(['Dave']);
+    expect(page.summaryOf(dave)).toEqual({ who: "Sam's nephew", last: '', next: '' });
     page.query.set('dav');
-    expect(page.shown().map((p) => p.name)).toEqual(['Dave']);
+    expect(page.shown()).toEqual([]);
+    expect(page.shownContext()).toHaveLength(1);
+    page.query.set('sam');
+    expect(page.shownContext()).toEqual([]);
   });
 
   it('list shows the last catch-up and the next dated thing, not past ones', async () => {
     const journal = TestBed.inject(JournalService);
     const page = open(PeoplePage);
-    expect(page.summaryOf(sam)).toEqual({ last: 'No catch-ups logged yet', next: '' });
+    expect(page.summaryOf(sam)).toMatchObject({ last: 'No catch-ups logged yet', next: '' });
     await journal.saveInteraction(
       { personIds: [sam.id], method: 'call', day: today(), catchUp: true, note: '' },
       [
@@ -96,7 +101,10 @@ describe('people pages', () => {
         { personId: sam.id, kind: 'theirs', title: 'Surgery', day: today() },
       ]
     );
-    expect(page.summaryOf(sam)).toEqual({ last: 'Last caught up today', next: 'Surgery, today' });
+    expect(page.summaryOf(sam)).toMatchObject({
+      last: 'Last caught up today',
+      next: 'Surgery, today',
+    });
   });
 
   it('person page shows only filled-in details', () => {
@@ -257,7 +265,7 @@ describe('people pages', () => {
     const page = open(ConnectPage, sam.id);
     page.otherId.set(page.newPerson);
     page.newName.set('Dave');
-    page.type.set('custom');
+    page.chooseType(page.custom);
     expect(page.canSave()).toBe(false);
     page.label.set('roommate');
     expect(page.roleLabel()).toBe("Dave is Sam's");
@@ -270,11 +278,29 @@ describe('people pages', () => {
   it('connecting me reads naturally', async () => {
     const page = open(ConnectPage, sam.id);
     page.otherId.set(ME_ID);
-    page.type.set('sibling');
+    page.chooseType('sibling');
     expect(page.roleLabel()).toBe("I am Sam's");
     expect(page.reverseRoleLabel()).toBe('Sam is my');
     await page.save();
     expect(people.connectionsOf(sam.id)).toMatchObject([{ name: 'Me', role: 'sibling' }]);
+  });
+
+  it('connecting offers more specific words for both sides, neutral unless chosen', async () => {
+    const dave = await people.add(newPersonDetails('Dave', 'context'));
+    const page = open(ConnectPage, dave.id);
+    page.otherId.set(sam.id);
+    page.chooseType('aunt or uncle');
+    expect(page.choice()?.words).toEqual(['aunt or uncle', 'aunt', 'uncle']);
+    expect([page.word(), page.reverseWord()]).toEqual(['aunt or uncle', 'niece or nephew']);
+    page.word.set('aunt');
+    page.reverseWord.set('nephew');
+    // Changing my mind about the first starts over.
+    page.chooseType('sibling');
+    expect([page.word(), page.reverseWord()]).toEqual(['sibling', 'sibling']);
+    page.word.set('sister');
+    await page.save();
+    expect(people.connectionsOf(dave.id)).toMatchObject([{ name: 'Sam', role: 'sister' }]);
+    expect(people.connectionsOf(sam.id)).toMatchObject([{ name: 'Dave', role: 'sibling' }]);
   });
 
   it('dialogs report whether a change was saved', async () => {

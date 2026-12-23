@@ -112,3 +112,49 @@ export function relationFromWord(
     ? { type, label: '', reverseLabel: '' }
     : { type: 'custom', label, reverseLabel: REVERSE_WORDS.get(key) ?? label };
 }
+
+/** A choice such as "sibling", with more specific words for each side. */
+export interface RelationChoice {
+  /** The neutral word, which always comes first among the words. */
+  name: string;
+  words: readonly string[];
+  /** What the other side can be; the neutral word first. */
+  reverseWords: readonly string[];
+}
+
+const SPOUSE = ['spouse', 'husband', 'wife'];
+const PARTNER = ['partner', 'boyfriend', 'girlfriend'];
+const PARENT = ['parent', 'mother', 'father'];
+const CHILD = ['child', 'son', 'daughter'];
+const SIBLING = ['sibling', 'brother', 'sister'];
+const GRANDPARENT = ['grandparent', 'grandmother', 'grandfather'];
+const GRANDCHILD = ['grandchild', 'grandson', 'granddaughter'];
+const AUNT_OR_UNCLE = ['aunt or uncle', 'aunt', 'uncle'];
+const NIECE_OR_NEPHEW = ['niece or nephew', 'niece', 'nephew'];
+
+/** What someone can be to someone else, besides a description of my own. */
+export const RELATION_CHOICES: readonly RelationChoice[] = [
+  [SPOUSE, SPOUSE],
+  [PARTNER, PARTNER],
+  [PARENT, CHILD],
+  [CHILD, PARENT],
+  [SIBLING, SIBLING],
+  [GRANDPARENT, GRANDCHILD],
+  [GRANDCHILD, GRANDPARENT],
+  [AUNT_OR_UNCLE, NIECE_OR_NEPHEW],
+  [NIECE_OR_NEPHEW, AUNT_OR_UNCLE],
+  [['cousin'], ['cousin']],
+  [['friend'], ['friend']],
+  [['coworker'], ['coworker']],
+].map(([words, reverseWords]) => ({ name: words[0], words, reverseWords }));
+
+/** Stores two chosen words: as a known type if it says the same, or else as a custom one. */
+export function relationFromWords(
+  word: string,
+  reverseWord: string
+): Pick<Relationship, 'type' | 'label' | 'reverseLabel'> {
+  const type = RELATIONSHIP_TYPES.find((known) => known === word && known !== 'custom');
+  return type && reverseRole(type, '') === reverseWord
+    ? { type, label: '', reverseLabel: '' }
+    : { type: 'custom', label: word, reverseLabel: reverseWord };
+}
