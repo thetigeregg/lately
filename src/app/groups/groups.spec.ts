@@ -296,7 +296,7 @@ describe('groups', () => {
     await log([mom.id], day(1));
     expect(asked()).toEqual([]);
     // Reminders know it could have been asked about, too.
-    expect(people.datedNews()).toMatchObject([{ name: 'Alex', day: day(3), heardOn: day(1) }]);
+    expect(people.datedThreads()).toMatchObject([{ name: 'Alex', day: day(3), heardOn: day(1) }]);
     // Still on both pages, to follow.
     expect(people.newsAround(dad.id)).toHaveLength(1);
 
@@ -339,10 +339,17 @@ describe('groups', () => {
     await journal.addThread({ ...details, personId: '', groupId: group.id, title: 'Moving' });
     await journal.addThread({ ...details, personId: mom.id, title: 'Knee' });
     await journal.addThread({ ...details, personId: dad.id, kind: 'mine', title: 'Send photos' });
-    const urls = (): string[] => people.datedNews().map(({ url }) => url);
+    const urls = (): string[] =>
+      people
+        .datedThreads()
+        .filter(({ kind }) => kind === 'theirs')
+        .map(({ url }) => url);
     expect(urls()).toEqual([`/tabs/people/${mom.id}`, `/tabs/people/group/${group.id}`]);
+    const promised = (): string[] =>
+      people.datedThreads().flatMap(({ kind, name }) => (kind === 'mine' ? name : []));
+    expect(promised()).toEqual(['Dad']);
     await groups.update(group.id, parents({ paused: true }));
-    expect(urls()).toEqual([]);
+    expect([urls(), promised()]).toEqual([[], []]);
     // Reminded about on her own as well, until she's paused too.
     await people.update(mom.id, { ...mom, remindSeparately: true });
     expect(urls()).toEqual([`/tabs/people/${mom.id}`]);
@@ -360,7 +367,7 @@ describe('groups', () => {
     await journal.addThread({ ...details, personId: '', groupId: group.id, title: 'Moving' });
     await journal.addThread({ ...details, personId: mom.id, title: 'Knee' });
     await log([dad.id], today());
-    const heard = (): string[] => people.datedNews().map(({ heardOn }) => heardOn);
+    const heard = (): string[] => people.datedThreads().map(({ heardOn }) => heardOn);
     expect(heard()).toEqual([today(), today()]);
     await groups.update(group.id, parents({ catchUpWith: 'everyone' }));
     expect(heard()).toEqual(['', today()]);

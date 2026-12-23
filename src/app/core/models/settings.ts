@@ -25,10 +25,18 @@ export interface NewsSettings {
   when: 'dayOf' | 'dayAfter';
 }
 
+/** Reminders that day about something I said I'd do or tell someone. */
+export interface PromiseSettings {
+  enabled: boolean;
+  /** Local time of day, 24-hour `HH:mm`. */
+  time: string;
+}
+
 export interface UserSettings {
   nudges: NudgeSettings;
   birthdays: BirthdaySettings;
   news: NewsSettings;
+  promises: PromiseSettings;
 }
 
 /** Reminders start off, because turning them on is what asks for permission. */
@@ -36,4 +44,5 @@ export const DEFAULT_SETTINGS: UserSettings = {
   nudges: { enabled: false, weekdays: [0, 3], time: '18:00', maxPeople: 2 },
   birthdays: { enabled: false, time: '09:00' },
   news: { enabled: false, time: '09:00', when: 'dayOf' },
+  promises: { enabled: false, time: '09:00' },
 };

@@ -123,6 +123,12 @@ describe('SettingsPage', () => {
     expect(target.value).toBe('10:30');
   });
 
+  it('turns on promise reminders', async () => {
+    await page.toggle('promises', changed({ checked: true }));
+    await page.setTime('promises', changed({ value: '08:30' }));
+    expect(page.promises()).toEqual({ enabled: true, time: '08:30' });
+  });
+
   it('turns on news reminders, for the day or the day after', async () => {
     await page.toggle('news', changed({ checked: true }));
     await page.setNewsDay(changed({ value: 'dayAfter' }));

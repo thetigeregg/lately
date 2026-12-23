@@ -86,6 +86,18 @@
           I don't know the year
         </ion-toggle>
       </ion-item>
+      @if (!keepInTouch()) {
+        <ion-item>
+          <ion-toggle [(ngModel)]="remindBirthday">Remind me of their birthday</ion-toggle>
+        </ion-item>
+        @if (remindBirthday() && birthdayRemindersOff()) {
+          <ion-item>
+            <ion-note class="ion-text-wrap">
+              Birthday reminders are off in Settings, so turn them on there too.
+            </ion-note>
+          </ion-item>
+        }
+      }
     }
     <ion-item>
       <ion-input

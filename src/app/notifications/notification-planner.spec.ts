@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type UserSettings } from '../core/models/settings';
 import { lastCaughtUp } from '../journal/last-caught-up';
 import {
   planNotifications,
-  type DatedNews,
+  type DatedThread,
   type PlannedNotification,
 } from './notification-planner';
 
@@ -42,6 +42,7 @@ function settings(
     nudges: { ...DEFAULT_SETTINGS.nudges, ...nudges },
     birthdays: { ...DEFAULT_SETTINGS.birthdays, ...birthdays },
     news: DEFAULT_SETTINGS.news,
+    promises: DEFAULT_SETTINGS.promises,
   };
 }
 
@@ -94,9 +95,18 @@ describe('planNotifications', () => {
       person('Nina', { birthday: '1990-03-01' }),
       person('Theo', { birthday: '--03-02' }),
       person('Ray', { birthday: '1960-03-05', paused: true }),
+      person('Leo', { birthday: '2020-03-06', kind: 'context' }),
+      // Paused before becoming context only, where that can't be seen.
+      person('Alex', {
+        birthday: '2001-03-07',
+        kind: 'context',
+        paused: true,
+        remindBirthday: true,
+      }),
     ];
     expect(plan(people, birthdays)).toEqual([
       { at: new Date(2027, 2, 2, 9, 0), text: "It's Theo's birthday", url: '/tabs/people/theo' },
+      { at: new Date(2027, 2, 7, 9, 0), text: "It's Alex's birthday", url: '/tabs/people/alex' },
       { at: new Date(2028, 2, 1, 9, 0), text: "It's Nina's birthday", url: '/tabs/people/nina' },
     ]);
   });
@@ -111,14 +121,15 @@ describe('planNotifications', () => {
 });
 
 describe('planNotifications for dated news', () => {
-  const news = (name: string, day: string, heardOn = ''): DatedNews => ({
+  const news = (name: string, day: string, heardOn = ''): DatedThread => ({
+    kind: 'theirs',
     name,
     day,
     heardOn,
     url: `/${name}`,
   });
   const planNews = (
-    items: DatedNews[],
+    items: DatedThread[],
     change: Partial<UserSettings['news']> = {}
   ): PlannedNotification[] =>
     planNotifications(
@@ -160,6 +171,28 @@ describe('planNotifications for dated news', () => {
     expect(planNews(items, { when: 'dayAfter' }).map(({ url }) => url)).toEqual(['/Ray']);
   });
 
+  it('reminds of promises that day, even after catching up', () => {
+    const promise: DatedThread = { ...news('Nina', '2027-03-04', '2027-03-04'), kind: 'mine' };
+    const items = [promise, promise, news('Ray', '2027-03-04')];
+    const planPromises = (enabled: boolean): PlannedNotification[] =>
+      planNotifications(
+        [],
+        [],
+        items,
+        { ...DEFAULT_SETTINGS, promises: { enabled, time: '08:00' } },
+        NOW
+      );
+    expect(planPromises(true)).toEqual([
+      {
+        at: new Date(2027, 2, 4, 8),
+        text: 'Something for you to do today, for Nina',
+        url: '/Nina',
+      },
+    ]);
+    expect(planPromises(false)).toEqual([]);
+    expect(planNews(items).map(({ url }) => url)).toEqual(['/Ray']);
+  });
+
   it('stays within what iOS keeps, together with the rest', () => {
     const many = Array.from({ length: 28 }, (_, index) => index + 1);
     const days = many.map((date) => `2027-04-${String(date).padStart(2, '0')}`);
@@ -179,6 +212,7 @@ describe('planNotifications for dated news', () => {
         nudges: { ...DEFAULT_SETTINGS.nudges, enabled: true, weekdays: [0, 1, 2, 3, 4, 5, 6] },
         birthdays: { enabled: true, time: '09:00' },
         news: { enabled: true, time: '09:00', when: 'dayOf' },
+        promises: { enabled: true, time: '09:00' },
       },
       NOW
     );

@@ -7,7 +7,7 @@ import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
 import { suggestFamily, wordFor, type FamilySuggestion } from '../core/models/family';
 import type { Group } from '../core/models/group';
 import type { NewsItem, ReminderContext } from '../today/today-planner';
-import type { DatedNews } from '../notifications/notification-planner';
+import type { DatedThread } from '../notifications/notification-planner';
 import { LogDraftService } from '../journal/log-draft.service';
 import { JournalService } from '../journal/journal.service';
 import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
@@ -76,14 +76,12 @@ export class PeopleService {
       })),
   ]);
 
-  /** News with a date, for reminders. Like Today, it leaves out whoever is paused. */
-  readonly datedNews = computed((): DatedNews[] => {
-    const newsOf = (id: string, name: string, url: string, heardOn: string): DatedNews[] =>
+  /** News and promises with a date, for reminders. Like Today, it leaves out whoever is paused. */
+  readonly datedThreads = computed((): DatedThread[] => {
+    const datedOf = (id: string, name: string, url: string, heardOn: string): DatedThread[] =>
       this.journal
         .openThreads(id)
-        .flatMap(({ kind, day }) =>
-          kind === 'theirs' && day ? [{ name, url, day, heardOn }] : []
-        );
+        .flatMap(({ kind, day }) => (day ? [{ kind, name, url, day, heardOn }] : []));
     /** Hearing from any member is enough for the group's own news. */
     const heardFromGroup = (group: Group): string =>
       this.lastCaughtUpWithGroup({ ...group, catchUpWith: 'anyone' }).last?.day ?? '';
@@ -92,7 +90,7 @@ export class PeopleService {
       const { id, name } = person;
       const url = `/tabs/people/${id}`;
       if (person.kind === 'context') {
-        return newsOf(id, name, url, this.lastHeardAbout(person));
+        return datedOf(id, name, url, this.lastHeardAbout(person));
       }
       const group = this.groups.groupOf(id);
       if (person.paused || (group?.paused && !person.remindSeparately)) {
@@ -100,13 +98,13 @@ export class PeopleService {
       }
       const own = this.lastCaughtUpWith(person)?.day ?? '';
       const heardOn = group?.catchUpWith === 'anyone' ? latest(own, heardFromGroup(group)) : own;
-      return newsOf(id, name, url, heardOn);
+      return datedOf(id, name, url, heardOn);
     });
     const fromGroups = this.groups
       .groups()
       .filter(({ paused }) => !paused)
       .flatMap((group) =>
-        newsOf(group.id, group.name, `/tabs/people/group/${group.id}`, heardFromGroup(group))
+        datedOf(group.id, group.name, `/tabs/people/group/${group.id}`, heardFromGroup(group))
       );
     return [...fromPeople, ...fromGroups];
   });

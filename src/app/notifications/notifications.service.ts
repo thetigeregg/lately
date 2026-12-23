@@ -34,8 +34,9 @@ export class NotificationsService {
     }
     effect(
       () => {
+        this.people.people();
         this.people.reminderContexts();
-        this.people.datedNews();
+        this.people.datedThreads();
         this.settings.settings();
         void this.refresh();
       },
@@ -98,7 +99,9 @@ export class NotificationsService {
 
   private async reschedule(): Promise<void> {
     const settings = this.settings.settings();
-    const wanted = settings.nudges.enabled || settings.birthdays.enabled || settings.news.enabled;
+    const wanted = [settings.nudges, settings.birthdays, settings.news, settings.promises].some(
+      ({ enabled }) => enabled
+    );
     const { display } = await LocalNotifications.checkPermissions();
     // Turned on without being asked yet: restored from another phone's backup.
     const allowed =
@@ -107,8 +110,8 @@ export class NotificationsService {
     const planned = allowed
       ? planNotifications(
           this.people.reminderContexts(),
-          this.people.keepInTouch(),
-          this.people.datedNews(),
+          this.people.people(),
+          this.people.datedThreads(),
           settings,
           new Date()
         )

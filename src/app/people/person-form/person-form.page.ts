@@ -30,6 +30,7 @@ import {
 import { newPersonDetails, type PersonDetails } from '../../core/models/person';
 import { relativeDay, toDay } from '../../core/utils/day.util';
 import { GroupsService } from '../../groups/groups.service';
+import { SettingsService } from '../../settings/settings.service';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService } from '../people.service';
 import { RhythmFieldComponent } from '../rhythm-field/rhythm-field.component';
@@ -70,6 +71,7 @@ export class PersonFormPage implements OnInit {
   private readonly people = inject(PeopleService);
   private readonly groups = inject(GroupsService);
   private readonly dialogs = inject(PeopleDialogsService);
+  private readonly settings = inject(SettingsService);
   private readonly nav = inject(NavController);
 
   readonly id = input<string>();
@@ -126,6 +128,9 @@ export class PersonFormPage implements OnInit {
       : options;
   });
   readonly paused = signal(false);
+  /** Whether I'm reminded of their birthday while they're context only. */
+  readonly remindBirthday = signal(false);
+  readonly birthdayRemindersOff = computed(() => !this.settings.settings().birthdays.enabled);
   /** Who I ask about them while they're context only. */
   readonly askWith = signal<string[]>([]);
   readonly askable = computed(() =>
@@ -159,6 +164,7 @@ export class PersonFormPage implements OnInit {
     this.remindSeparately.set(person.remindSeparately);
     this.estimatedCatchUp.set(person.estimatedCatchUp);
     this.paused.set(person.paused);
+    this.remindBirthday.set(person.remindBirthday);
     this.askWith.set(
       this.askable()
         .map(({ id }) => id)
@@ -241,6 +247,7 @@ export class PersonFormPage implements OnInit {
       estimatedCatchUp: this.estimatedCatchUp(),
       paused: this.paused(),
       remindSeparately: this.remindSeparately(),
+      remindBirthday: this.remindBirthday(),
       askWith: [...this.askWith(), ...this.askedBefore()],
       facts: this.facts().trim(),
       birthday: birthday

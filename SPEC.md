@@ -98,9 +98,10 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 - Each keep-in-touch person or group has a rhythm: weekly, monthly, quarterly, or custom.
 - Days, times, and maximum people per nudge are configurable, and the same for everyone.
 - Default: up to two people, Sunday and Wednesday at 18:00. Nothing is sent if nobody's due.
-- Birthdays have their own reminder that morning, for keep-in-touch people who aren't paused.
-- Notifications show only names. A nudge opens Today; a birthday or news opens that person.
-- News with a date can have its own reminder, on that day or the day after. Tapping it opens their page. It's left out if I've caught up on or after that day, or if they're paused, themselves or with their group. My own promises don't have one.
+- Birthdays have their own reminder that morning, for keep-in-touch people who aren't paused, and for context people I turn it on for.
+- Notifications show only names. A nudge opens Today; a birthday, news, or promise opens that person.
+- News with a date can have its own reminder, on that day or the day after. Tapping it opens their page. It's left out if I've caught up on or after that day, or if they're paused, themselves or with their group.
+- A promise with a date can have its own reminder that day, unless they're paused, themselves or with their group. It's sent even if I've caught up, until I resolve it.
 - Each nudge offers: log it, snooze, or skip. People can also be paused.
 
 ## Screens
