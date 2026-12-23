@@ -11,7 +11,7 @@ Lately and Lately Dev are separate apps with separate data. To move over, save a
 
 ## One-time TestFlight setup
 
-The upload step stays off until this is done. It shares the sister apps' Apple team, API key, and match repo.
+Uploads fail until this is done. It shares the sister apps' Apple team, API key, and match repo.
 
 1. **App record.** App Store Connect → Apps → **+** → New App, with bundle ID `io.github.thetigeregg.lately` and any SKU. The store name must be unique; the home screen name stays "Lately".
 2. **App Store profile.** Create it once from the Mac, since CI only reads signing assets:
@@ -27,14 +27,11 @@ The upload step stays off until this is done. It shares the sister apps' Apple t
    - `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID`, and `APP_STORE_CONNECT_API_KEY` (the `.p8` file, base64-encoded)
    - `MATCH_PASSWORD`
    - `MATCH_GIT_BASIC_AUTHORIZATION`: `base64("<github-user>:<token>")`, with a token that can read the match repo
-4. **Turn it on.** Set the repository variable `TESTFLIGHT_ENABLED` to `true` (Settings → Secrets and variables → Actions → Variables; the workflow can't see it in the environment), then run the workflow by hand.
+4. **First build.** Merge an app change, or run the workflow by hand.
 
-## Optional workflows
+## Claude workflows
 
-| Variable (`true` to enable) | What it turns on                              | Also needs                       |
-| --------------------------- | --------------------------------------------- | -------------------------------- |
-| `CLAUDE_ENABLED`            | Claude reviews on PRs, and `@claude` mentions | Secret `CLAUDE_CODE_OAUTH_TOKEN` |
-| `CODEQL_ENABLED`            | CodeQL scans                                  | A public repo or a paid plan     |
+Claude reviews pull requests and answers `@claude` mentions. Both need the repository secret `CLAUDE_CODE_OAUTH_TOKEN`.
 
 ## Pushing releases to a protected `main`
 

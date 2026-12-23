@@ -79,7 +79,7 @@ npm run open:ios     # then run the App DEV scheme
 
 A public GitHub repo. Real people, notes, backups, and keys never go in it.
 
-Pull requests run CI and secret scanning. CodeQL runs too; the Claude workflows are off until enabled ([RELEASES.md](RELEASES.md)).
+Pull requests run CI, secret scanning, CodeQL, and a Claude review ([RELEASES.md](RELEASES.md)).
 
 ## Build order
 

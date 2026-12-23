@@ -196,9 +196,8 @@ jobs:
     needs: release
     # Holds the signing and upload secrets, as in the sister apps.
     environment: production
-    # Off until the one-time setup is done (docs/RELEASES.md).
     if: >-
-      vars.TESTFLIGHT_ENABLED == 'true' && needs.release.outputs.release_sha != '' &&
+      needs.release.outputs.release_sha != '' &&
       (github.event_name == 'workflow_dispatch' ||
       (needs.release.outputs.released == 'true' && needs.release.outputs.app_changed == 'true'))
     # Xcode 27 is only on GitHub's xcode-27 image so far.

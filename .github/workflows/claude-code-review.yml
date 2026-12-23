@@ -14,8 +14,7 @@ jobs:
   claude-review:
     # Skip bot-authored PRs (Dependabot): claude-code-action rejects non-human
     # actors, and Dependabot runs can't read CLAUDE_CODE_OAUTH_TOKEN anyway.
-    # Off until CLAUDE_CODE_OAUTH_TOKEN is set (docs/RELEASES.md).
-    if: vars.CLAUDE_ENABLED == 'true' && github.event.pull_request.user.type != 'Bot'
+    if: github.event.pull_request.user.type != 'Bot'
 
     runs-on: ubuntu-latest
     permissions:
