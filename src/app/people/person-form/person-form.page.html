@@ -82,14 +82,6 @@
         [(ngModel)]="location"
       />
     </ion-item>
-    <ion-item>
-      <ion-select label="Prefers" placeholder="No preference" [(ngModel)]="preferredContact">
-        <ion-select-option [value]="null">No preference</ion-select-option>
-        <ion-select-option value="call">Call</ion-select-option>
-        <ion-select-option value="text">Message</ion-select-option>
-        <ion-select-option value="visit">Visit</ion-select-option>
-      </ion-select>
-    </ion-item>
   </ion-list>
 
   @if (id()) {
