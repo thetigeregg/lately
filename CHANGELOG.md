@@ -54,3 +54,6 @@
 ## v0.7.0 - 2026-12-23
 - 0b0472c feat(people): show connected people's news in full, and ask about it once (#12)
 
+## v0.8.0 - 2026-12-23
+- 119385a feat(people): offer specific relationship words and list context people (#13)
+
