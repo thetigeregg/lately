@@ -57,3 +57,6 @@
 ## v0.8.0 - 2026-12-23
 - 119385a feat(people): offer specific relationship words and list context people (#13)
 
+## v0.9.0 - 2026-12-23
+- 50866dc feat(suggestions): suggest follow-ups from a note with Claude (#14)
+
