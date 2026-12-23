@@ -63,3 +63,6 @@
 ## v0.10.0 - 2026-12-23
 - b2f4406 feat(notifications): remind me of news with a date (#15)
 
+## v0.11.0 - 2026-12-23
+- f71fe57 feat: suggest family and ask for connections both ways (#16)
+
