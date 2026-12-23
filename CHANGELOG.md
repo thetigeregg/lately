@@ -42,3 +42,6 @@
 ## v0.3.0 - 2026-12-23
 - 05e7f73 feat(people): remove the contact preference (#8)
 
+## v0.4.0 - 2026-12-23
+- 15c1c74 feat(groups): add things going on with a whole group (#9)
+
