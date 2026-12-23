@@ -6,6 +6,7 @@ import { GroupsService } from '../groups/groups.service';
 import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
 import type { Group } from '../core/models/group';
 import type { NewsItem, ReminderContext } from '../today/today-planner';
+import type { DatedNews } from '../notifications/notification-planner';
 import { LogDraftService } from '../journal/log-draft.service';
 import { JournalService } from '../journal/journal.service';
 import { newPersonDetails, type Person, type PersonDetails } from '../core/models/person';
@@ -68,6 +69,41 @@ export class PeopleService {
         news: this.newsAround(person.id),
       })),
   ]);
+
+  /** News with a date, for reminders. Like Today, it leaves out whoever is paused. */
+  readonly datedNews = computed((): DatedNews[] => {
+    const newsOf = (id: string, name: string, url: string, heardOn: string): DatedNews[] =>
+      this.journal
+        .openThreads(id)
+        .flatMap(({ kind, day }) =>
+          kind === 'theirs' && day ? [{ name, url, day, heardOn }] : []
+        );
+    /** Hearing from any member is enough for the group's own news. */
+    const heardFromGroup = (group: Group): string =>
+      this.lastCaughtUpWithGroup({ ...group, catchUpWith: 'anyone' }).last?.day ?? '';
+
+    const fromPeople = this.people().flatMap((person) => {
+      const { id, name } = person;
+      const url = `/tabs/people/${id}`;
+      if (person.kind === 'context') {
+        return newsOf(id, name, url, this.lastHeardAbout(person));
+      }
+      const group = this.groups.groupOf(id);
+      if (person.paused || (group?.paused && !person.remindSeparately)) {
+        return [];
+      }
+      const own = this.lastCaughtUpWith(person)?.day ?? '';
+      const heardOn = group?.catchUpWith === 'anyone' ? latest(own, heardFromGroup(group)) : own;
+      return newsOf(id, name, url, heardOn);
+    });
+    const fromGroups = this.groups
+      .groups()
+      .filter(({ paused }) => !paused)
+      .flatMap((group) =>
+        newsOf(group.id, group.name, `/tabs/people/group/${group.id}`, heardFromGroup(group))
+      );
+    return [...fromPeople, ...fromGroups];
+  });
 
   /** Must finish before the app shows people (main.ts). */
   async load(): Promise<void> {

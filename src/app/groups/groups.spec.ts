@@ -292,6 +292,8 @@ describe('groups', () => {
     expect(asked()).toEqual([`Dad: ${reason}`, `Mom: ${reason}`]);
     await log([mom.id], day(1));
     expect(asked()).toEqual([]);
+    // Reminders know it could have been asked about, too.
+    expect(people.datedNews()).toMatchObject([{ name: 'Alex', day: day(3), heardOn: day(1) }]);
     // Still on both pages, to follow.
     expect(people.newsAround(dad.id)).toHaveLength(1);
 
@@ -318,6 +320,39 @@ describe('groups', () => {
     expect(carlsNews()).toBe(day(1));
     await log([carl.id], today());
     expect(carlsNews()).toBe(today());
+  });
+
+  it('have reminders for their dated news and their members, unless paused', async () => {
+    const group = await groups.add(parents());
+    const details = { kind: 'theirs', day: '2027-05-01' } as const;
+    await journal.addThread({ ...details, personId: '', groupId: group.id, title: 'Moving' });
+    await journal.addThread({ ...details, personId: mom.id, title: 'Knee' });
+    await journal.addThread({ ...details, personId: dad.id, kind: 'mine', title: 'Send photos' });
+    const urls = (): string[] => people.datedNews().map(({ url }) => url);
+    expect(urls()).toEqual([`/tabs/people/${mom.id}`, `/tabs/people/group/${group.id}`]);
+    await groups.update(group.id, parents({ paused: true }));
+    expect(urls()).toEqual([]);
+    // Reminded about on her own as well, until she's paused too.
+    await people.update(mom.id, { ...mom, remindSeparately: true });
+    expect(urls()).toEqual([`/tabs/people/${mom.id}`]);
+    await people.update(mom.id, { ...mom, remindSeparately: true, paused: true });
+    expect(urls()).toEqual([]);
+    // Someone context only can't be paused, whatever they were before.
+    const alex = await people.add({ ...newPersonDetails('Alex', 'context'), paused: true });
+    await journal.addThread({ ...details, personId: alex.id, title: 'Surgery' });
+    expect(urls()).toEqual([`/tabs/people/${alex.id}`]);
+  });
+
+  it('count a catch-up with one member as hearing the news, unless waiting for everyone', async () => {
+    const group = await groups.add(parents());
+    const details = { kind: 'theirs', day: '2027-05-01' } as const;
+    await journal.addThread({ ...details, personId: '', groupId: group.id, title: 'Moving' });
+    await journal.addThread({ ...details, personId: mom.id, title: 'Knee' });
+    await log([dad.id], today());
+    const heard = (): string[] => people.datedNews().map(({ heardOn }) => heardOn);
+    expect(heard()).toEqual([today(), today()]);
+    await groups.update(group.id, parents({ catchUpWith: 'everyone' }));
+    expect(heard()).toEqual(['', today()]);
   });
 
   it('take their own threads with them, but not those of their members', async () => {

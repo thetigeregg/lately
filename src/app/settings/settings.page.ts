@@ -21,6 +21,7 @@ import {
   type ToggleCustomEvent,
 } from '@ionic/angular';
 import { BackupService } from '../backup/backup.service';
+import type { NewsSettings } from '../core/models/settings';
 import { relativeDay, toDay } from '../core/utils/day.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PeopleDialogsService } from '../people/people-dialogs.service';
@@ -28,6 +29,8 @@ import { ClaudeKeyService } from '../suggestions/claude-key.service';
 import { SettingsService, type SettingsChange } from './settings.service';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+type ReminderKind = 'nudges' | 'birthdays' | 'news';
 
 /** Changes are saved as they're made. */
 @Component({
@@ -67,13 +70,14 @@ export class SettingsPage {
     return at ? relativeDay(toDay(new Date(at))) : '';
   });
   /** What each switch was last set to, while that's being saved. */
-  private readonly switching = new Map<'nudges' | 'birthdays', boolean>();
+  private readonly switching = new Map<ReminderKind, boolean>();
 
   readonly weekdayNames = WEEKDAYS;
   readonly peopleCounts = [1, 2, 3, 4, 5];
   readonly problem = this.notifications.problem;
   readonly nudges = computed(() => this.settings.settings().nudges);
   readonly birthdays = computed(() => this.settings.settings().birthdays);
+  readonly news = computed(() => this.settings.settings().news);
   readonly weekdaysText = computed(() => {
     const { weekdays } = this.nudges();
     return weekdays.length === WEEKDAYS.length
@@ -86,7 +90,7 @@ export class SettingsPage {
   }
 
   /** Turning reminders on asks for permission first, and stays off without it. */
-  async toggle(kind: 'nudges' | 'birthdays', { target }: ToggleCustomEvent): Promise<void> {
+  async toggle(kind: ReminderKind, { target }: ToggleCustomEvent): Promise<void> {
     const enabled = target.checked;
     if (enabled === (this.switching.get(kind) ?? this.settings.settings()[kind].enabled)) {
       return;
@@ -123,6 +127,12 @@ export class SettingsPage {
     }
   }
 
+  async setNewsDay({ target }: SelectCustomEvent<NewsSettings['when']>): Promise<void> {
+    if (!(await this.save({ news: { when: target.value as NewsSettings['when'] } }))) {
+      target.value = this.news().when;
+    }
+  }
+
   async setWeekdays({ target }: SelectCustomEvent<number[]>): Promise<void> {
     const weekdays = [...(target.value as number[])].sort((a, b) => a - b);
     // Reminders are turned off with their own switch, not by having no days.
@@ -131,7 +141,7 @@ export class SettingsPage {
     }
   }
 
-  async setTime(kind: 'nudges' | 'birthdays', { target }: InputCustomEvent): Promise<void> {
+  async setTime(kind: ReminderKind, { target }: InputCustomEvent): Promise<void> {
     const time = String(target.value ?? '');
     if (!/^\d{2}:\d{2}$/.test(time) || !(await this.save({ [kind]: { time } }))) {
       target.value = this.settings.settings()[kind].time;

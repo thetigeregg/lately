@@ -3,6 +3,7 @@ import { STORAGE_ENGINE } from '../core/data/storage-engine';
 import {
   DEFAULT_SETTINGS,
   type BirthdaySettings,
+  type NewsSettings,
   type NudgeSettings,
   type UserSettings,
 } from '../core/models/settings';
@@ -10,6 +11,7 @@ import {
 export interface SettingsChange {
   nudges?: Partial<NudgeSettings>;
   birthdays?: Partial<BirthdaySettings>;
+  news?: Partial<NewsSettings>;
 }
 
 /** Settings kept in memory. Writes reach storage first, as in PeopleService. */
@@ -28,6 +30,7 @@ export class SettingsService {
     this.current.set({
       nudges: { ...DEFAULT_SETTINGS.nudges, ...stored.nudges },
       birthdays: { ...DEFAULT_SETTINGS.birthdays, ...stored.birthdays },
+      news: { ...DEFAULT_SETTINGS.news, ...stored.news },
     });
   }
 
@@ -40,10 +43,11 @@ export class SettingsService {
   }
 
   private async save(change: SettingsChange): Promise<void> {
-    const { nudges, birthdays } = this.current();
+    const { nudges, birthdays, news } = this.current();
     const settings = {
       nudges: { ...nudges, ...change.nudges },
       birthdays: { ...birthdays, ...change.birthdays },
+      news: { ...news, ...change.news },
     };
     await this.storage.putSettings(settings);
     this.current.set(settings);

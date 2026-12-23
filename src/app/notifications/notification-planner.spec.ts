@@ -1,7 +1,11 @@
 import { newPersonDetails, type Person } from '../core/models/person';
 import { DEFAULT_SETTINGS, type UserSettings } from '../core/models/settings';
 import { lastCaughtUp } from '../journal/last-caught-up';
-import { planNotifications, type PlannedNotification } from './notification-planner';
+import {
+  planNotifications,
+  type DatedNews,
+  type PlannedNotification,
+} from './notification-planner';
 
 // A Monday, at noon.
 const NOW = new Date(2027, 2, 1, 12, 0);
@@ -27,7 +31,7 @@ function plan(people: Person[], wanted: UserSettings): PlannedNotification[] {
     waitingFor: '',
     news: [],
   }));
-  return planNotifications(contexts, people, wanted, NOW);
+  return planNotifications(contexts, people, [], wanted, NOW);
 }
 
 function settings(
@@ -37,6 +41,7 @@ function settings(
   return {
     nudges: { ...DEFAULT_SETTINGS.nudges, ...nudges },
     birthdays: { ...DEFAULT_SETTINGS.birthdays, ...birthdays },
+    news: DEFAULT_SETTINGS.news,
   };
 }
 
@@ -102,5 +107,82 @@ describe('planNotifications', () => {
     );
     const daily = settings({ enabled: true, weekdays: [0, 1, 2, 3, 4, 5, 6] }, { enabled: true });
     expect(plan(people, daily).length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe('planNotifications for dated news', () => {
+  const news = (name: string, day: string, heardOn = ''): DatedNews => ({
+    name,
+    day,
+    heardOn,
+    url: `/${name}`,
+  });
+  const planNews = (
+    items: DatedNews[],
+    change: Partial<UserSettings['news']> = {}
+  ): PlannedNotification[] =>
+    planNotifications(
+      [],
+      [],
+      items,
+      { ...DEFAULT_SETTINGS, news: { enabled: true, time: '09:00', when: 'dayOf', ...change } },
+      NOW
+    );
+
+  it('reminds on the day, once for each person', () => {
+    const items = [
+      news('Theo', '2027-03-05'),
+      news('Nina', '2027-03-04'),
+      news('Ray', '2027-03-05'),
+    ];
+    expect(planNews([...items, news('Ray', '2027-03-05')])).toEqual([
+      { at: new Date(2027, 2, 4, 9), text: "Something's happening today for Nina", url: '/Nina' },
+      { at: new Date(2027, 2, 5, 9), text: "Something's happening today for Theo", url: '/Theo' },
+      { at: new Date(2027, 2, 5, 9), text: "Something's happening today for Ray", url: '/Ray' },
+    ]);
+    expect(planNews(items, { enabled: false })).toEqual([]);
+  });
+
+  it('can remind the day after, also of what is on today', () => {
+    // It's past nine on March 1.
+    const today = [news('Nina', '2027-03-01')];
+    expect(planNews(today)).toEqual([]);
+    expect(planNews(today, { when: 'dayAfter' })).toMatchObject([
+      { at: new Date(2027, 2, 2, 9), text: 'Ask how things went for Nina' },
+    ]);
+  });
+
+  it('leaves out what I have heard about since, not before', () => {
+    const items = [
+      news('Nina', '2027-03-01', '2027-03-01'),
+      news('Ray', '2027-03-01', '2027-02-28'),
+    ];
+    expect(planNews(items, { when: 'dayAfter' }).map(({ url }) => url)).toEqual(['/Ray']);
+  });
+
+  it('stays within what iOS keeps, together with the rest', () => {
+    const many = Array.from({ length: 28 }, (_, index) => index + 1);
+    const days = many.map((date) => `2027-04-${String(date).padStart(2, '0')}`);
+    const people = days.map((day, index) => person(`P${String(index)}`, { birthday: day }));
+    const contexts = people.map((target) => ({
+      kind: 'person' as const,
+      target,
+      last: lastCaughtUp(target, undefined),
+      waitingFor: '',
+      news: [],
+    }));
+    const planned = planNotifications(
+      contexts,
+      people,
+      days.map((day) => news('Nina', day)),
+      {
+        nudges: { ...DEFAULT_SETTINGS.nudges, enabled: true, weekdays: [0, 1, 2, 3, 4, 5, 6] },
+        birthdays: { enabled: true, time: '09:00' },
+        news: { enabled: true, time: '09:00', when: 'dayOf' },
+      },
+      NOW
+    );
+    expect(planned.length).toBeGreaterThan(60);
+    expect(planned.length).toBeLessThanOrEqual(64);
   });
 });
