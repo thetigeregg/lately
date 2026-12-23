@@ -60,3 +60,6 @@
 ## v0.9.0 - 2026-12-23
 - 50866dc feat(suggestions): suggest follow-ups from a note with Claude (#14)
 
+## v0.10.0 - 2026-12-23
+- b2f4406 feat(notifications): remind me of news with a date (#15)
+
