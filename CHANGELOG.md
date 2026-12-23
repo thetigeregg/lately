@@ -36,3 +36,6 @@
 ## v0.2.3 - 2026-12-23
 - 77f8ea1 ci: check the iOS build steps and keep fastlane updated (#6)
 
+## v0.2.4 - 2026-12-23
+- c6c8ecc chore(deps): update Capacitor 9.2.1, plist 6, and lint tools (#7)
+
