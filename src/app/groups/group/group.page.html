@@ -66,6 +66,9 @@
             @if (item.thread.day) {
               <p>{{ formatDay(item.thread.day) }}, {{ relativeDay(item.thread.day) }}</p>
             }
+            @if (item.thread.updates.at(-1); as latest) {
+              <p>Latest: {{ latest.text }}</p>
+            }
           </ion-label>
         </ion-item>
       }
