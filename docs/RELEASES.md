@@ -11,7 +11,7 @@ Lately and Lately Dev are separate apps with separate data. To move over, save a
 
 ## One-time TestFlight setup
 
-The upload step stays off until this is done. It shares the sister apps' Apple team, API key, and match repo.
+Uploads fail until this is done. It shares the sister apps' Apple team, API key, and match repo.
 
 1. **App record.** App Store Connect → Apps → **+** → New App, with bundle ID `io.github.thetigeregg.lately` and any SKU. The store name must be unique; the home screen name stays "Lately".
 2. **App Store profile.** Create it once from the Mac, since CI only reads signing assets:
@@ -23,21 +23,23 @@ The upload step stays off until this is done. It shares the sister apps' Apple t
 
    It asks for the match password and an Apple ID, reuses the team's certificate, and adds a profile for Lately to the match repo.
 
-3. **Secrets.** Repo → Settings → Secrets and variables → Actions, with the same values as the sister apps:
+3. **Secrets.** Repo → Settings → Environments → `production`, with the same values as the sister apps:
    - `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID`, and `APP_STORE_CONNECT_API_KEY` (the `.p8` file, base64-encoded)
    - `MATCH_PASSWORD`
    - `MATCH_GIT_BASIC_AUTHORIZATION`: `base64("<github-user>:<token>")`, with a token that can read the match repo
-4. **Turn it on.** Set the variable `TESTFLIGHT_ENABLED` to `true`, then run the workflow by hand.
+4. **First build.** Merge an app change, or run the workflow by hand.
 
-## Optional workflows
+## Claude workflows
 
-| Variable (`true` to enable) | What it turns on                              | Also needs                       |
-| --------------------------- | --------------------------------------------- | -------------------------------- |
-| `CLAUDE_ENABLED`            | Claude reviews on PRs, and `@claude` mentions | Secret `CLAUDE_CODE_OAUTH_TOKEN` |
-| `CODEQL_ENABLED`            | CodeQL scans                                  | A public repo or a paid plan     |
+Claude reviews pull requests and answers `@claude` mentions. Both need the repository secret `CLAUDE_CODE_OAUTH_TOKEN`.
 
-## Limits while private
+## Pushing releases to a protected `main`
 
-GitHub counts a macOS minute as ten against a private repo's free minutes.
+`main` only accepts pull requests, but each release pushes a version commit. The sister apps' GitHub App is allowed past that rule. To set it up here:
 
-If the repo becomes public or `main` gets protection rules, the release push needs a GitHub App that may bypass them, as in PokePaper.
+1. Give the app access to this repo: GitHub → Settings → Applications → Configure → Repository access.
+2. Add its private key as the repository secret `AUTOCOMMIT_APP_PRIVATE_KEY` (not in the environment).
+3. Set the repository variable `AUTOCOMMIT_CLIENT_ID` to the same value as in the sister apps.
+4. Only then add the rules for `main`, with the app as a bypass actor.
+
+Without the variable, releases push with the workflow's own token, which works only while `main` has no rules.

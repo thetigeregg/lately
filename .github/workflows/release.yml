@@ -22,18 +22,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Merges aren't tested together before they land, and a private repo can't
-  # require it.
+  # Admins can push past main's rules, so check what's there before tagging it.
   verify:
-    name: Verify
+    name: Verify and Bump Version
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.verified.outputs.sha }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Note the commit
@@ -58,20 +61,34 @@ jobs:
       - name: Script tests
         run: npm run test:scripts
 
-    outputs:
-      sha: ${{ steps.verified.outputs.sha }}
+      # Here rather than in the release job, so npm packages never run next to
+      # the token that can push to main, or the key behind it.
+      - name: Bump version and changelog (Conventional Commits)
+        if: github.event_name == 'push'
+        id: version
+        run: npm exec -- devx release version
+
+      - name: Save the version files
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: version
+          path: |
+            package.json
+            package-lock.json
+            CHANGELOG.md
+          retention-days: 1
 
   release:
-    name: Bump Version and Tag
+    name: Tag and Push Release
     needs: verify
-    # Commits pushed with GITHUB_TOKEN start no workflows, so the release
-    # commit doesn't release itself.
+    # The release commit says [skip ci], so it doesn't release itself.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
+      tag: ${{ needs.verify.outputs.tag }}
       release_sha: ${{ github.event_name == 'push' && steps.push.outputs.release_sha || needs.verify.outputs.sha }}
       # true only when this run pushed a new release commit and tag.
       released: ${{ steps.push.outputs.released }}
@@ -84,11 +101,10 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.sha }}
           fetch-depth: 0
-          # Only the push below gets the token, not what npm runs.
           persist-credentials: false
 
-      # macOS minutes are scarce in a private repo, so docs, CI, and tooling
-      # changes are released without a TestFlight build. Compared with the last
+      # Docs, CI, and tooling changes are released without a TestFlight build,
+      # since nothing in the app would differ. Compared with the last
       # upload, not the last release, so a failed upload is made up for. Every
       # release changes the lockfile's own version, which doesn't count.
       - name: Check for app changes
@@ -107,32 +123,52 @@ jobs:
           fi
           echo "app_changed=$app_changed" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Bump version and changelog (Conventional Commits)
+      - name: Get the version files
         if: github.event_name == 'push'
-        id: version
-        run: npm exec -- devx release version
+        uses: actions/download-artifact@v8
+        with:
+          name: version
+          path: ${{ runner.temp }}/version
+
+      # main only accepts pull requests; this app may push past that. Until
+      # it's set up (docs/RELEASES.md), the push uses the workflow's own token.
+      - name: Create GitHub App token
+        if: github.event_name == 'push' && vars.AUTOCOMMIT_CLIENT_ID != ''
+        id: app_token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AUTOCOMMIT_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOCOMMIT_APP_PRIVATE_KEY }}
+          permission-contents: write
 
       - name: Commit, tag, and push release
         if: github.event_name == 'push'
         id: push
         env:
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          PUSH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
         run: |
           set -euo pipefail
-          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          remote="https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git config core.hooksPath /dev/null
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # npm packages ran next to these files, and this push skips review, so
+          # only the version may differ.
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected release tag."
+            exit 1
+          fi
+          unversioned() { jq -S 'del(.version, .packages[""]?.version)' "$1"; }
+          for file in package.json package-lock.json; do
+            if [ "$(unversioned "$file")" != "$(unversioned "$RUNNER_TEMP/version/$file")" ]; then
+              echo "::error::$file changed in more than its version."
+              exit 1
+            fi
+          done
+          for file in package.json package-lock.json CHANGELOG.md; do
+            cp "$RUNNER_TEMP/version/$file" "$file"
+          done
           git add package.json package-lock.json CHANGELOG.md
           if git diff --cached --quiet; then
             echo "Nothing to release since the last tag."
@@ -158,9 +194,10 @@ jobs:
   testflight:
     name: Build and Upload App PROD
     needs: release
-    # Off until the one-time setup is done (docs/RELEASES.md).
+    # Holds the signing and upload secrets, as in the sister apps.
+    environment: production
     if: >-
-      vars.TESTFLIGHT_ENABLED == 'true' && needs.release.outputs.release_sha != '' &&
+      needs.release.outputs.release_sha != '' &&
       (github.event_name == 'workflow_dispatch' ||
       (needs.release.outputs.released == 'true' && needs.release.outputs.app_changed == 'true'))
     # Xcode 27 is only on GitHub's xcode-27 image so far.

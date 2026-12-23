@@ -25,8 +25,7 @@ concurrency:
 jobs:
   analyze:
     # Release commits only bump versions; skip re-scanning them.
-    # GitHub only offers code scanning on public repos (or paid plans).
-    if: vars.CODEQL_ENABLED == 'true' && (github.event_name != 'push' || !(startsWith(github.event.head_commit.message, 'chore(release):') && contains(github.event.head_commit.message, '[skip ci]')))
+    if: github.event_name != 'push' || !(startsWith(github.event.head_commit.message, 'chore(release):') && contains(github.event.head_commit.message, '[skip ci]'))
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     strategy:
