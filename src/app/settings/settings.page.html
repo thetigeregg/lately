@@ -91,7 +91,9 @@
       </ion-item>
     }
   </ion-list>
-  <p class="list-note">On the day, for people you keep in touch with.</p>
+  <p class="list-note">
+    On the day, for people you keep in touch with, and anyone context only you turn it on for.
+  </p>
 
   <ion-list>
     <ion-list-header>News with a date</ion-list-header>
@@ -121,6 +123,27 @@
   <p class="list-note">
     For things like a surgery or an interview. Skipped if you've already caught up that day.
   </p>
+
+  <ion-list>
+    <ion-list-header>Things you said you'd do</ion-list-header>
+    <ion-item>
+      <ion-toggle [checked]="promises().enabled" (ionChange)="toggle('promises', $event)">
+        Promise reminders
+      </ion-toggle>
+    </ion-item>
+    @if (promises().enabled) {
+      <ion-item>
+        <ion-input
+          label="Time"
+          type="time"
+          class="ion-text-right"
+          [value]="promises().time"
+          (ionChange)="setTime('promises', $event)"
+        />
+      </ion-item>
+    }
+  </ion-list>
+  <p class="list-note">On the day, for anything with a date that's for you to do or tell them.</p>
 
   <ion-list>
     <ion-list-header>Notes</ion-list-header>

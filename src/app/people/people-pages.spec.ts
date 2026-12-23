@@ -332,9 +332,12 @@ describe('people pages', () => {
     expect(form.askable().map(({ name }) => name)).toEqual(['Mom', 'Sam']);
     expect(form.note()).toContain('Choose who to ask');
     form.askWith.set([mom.id, sam.id]);
+    form.remindBirthday.set(true);
+    expect(form.birthdayRemindersOff()).toBe(true);
     expect(form.note()).toContain('the people you chose');
     await form.save();
     expect(page.askWith()).toBe('Mom or Sam');
+    expect(page.person()?.remindBirthday).toBe(true);
 
     // Someone who's become context only isn't asked any more.
     await people.update(mom.id, { ...mom, kind: 'context' });

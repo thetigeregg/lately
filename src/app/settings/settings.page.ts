@@ -30,7 +30,7 @@ import { SettingsService, type SettingsChange } from './settings.service';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-type ReminderKind = 'nudges' | 'birthdays' | 'news';
+type ReminderKind = 'nudges' | 'birthdays' | 'news' | 'promises';
 
 /** Changes are saved as they're made. */
 @Component({
@@ -78,6 +78,7 @@ export class SettingsPage {
   readonly nudges = computed(() => this.settings.settings().nudges);
   readonly birthdays = computed(() => this.settings.settings().birthdays);
   readonly news = computed(() => this.settings.settings().news);
+  readonly promises = computed(() => this.settings.settings().promises);
   readonly weekdaysText = computed(() => {
     const { weekdays } = this.nudges();
     return weekdays.length === WEEKDAYS.length

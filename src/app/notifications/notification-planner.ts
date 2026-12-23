@@ -1,3 +1,4 @@
+import type { ThreadKind } from '../core/models/journal';
 import type { Person } from '../core/models/person';
 import type { UserSettings } from '../core/models/settings';
 import { toDay } from '../core/utils/day.util';
@@ -17,14 +18,15 @@ export interface PlannedNotification {
   url: string;
 }
 
-/** Something going on in someone's life on a known day. */
-export interface DatedNews {
+/** Something with a date: going on in someone's life, or for me to do or tell them. */
+export interface DatedThread {
+  kind: ThreadKind;
   /** The person or group. */
   name: string;
   url: string;
   /** `YYYY-MM-DD`. */
   day: string;
-  /** The last day I could have heard about it, or empty. */
+  /** The last day I could have heard news about them, or empty. */
   heardOn: string;
 }
 
@@ -35,17 +37,18 @@ export interface DatedNews {
 export function planNotifications(
   contexts: readonly ReminderContext[],
   people: readonly Person[],
-  news: readonly DatedNews[],
+  threads: readonly DatedThread[],
   settings: UserSettings,
   now: Date
 ): PlannedNotification[] {
   const earliest = new Date(now.getTime() + MIN_LEAD_MS);
   return [
     ...planNudges(contexts, settings.nudges, earliest),
-    // Birthdays and news share what's left, soonest first.
+    // Birthdays, news and promises share what's left, soonest first.
     ...[
       ...planBirthdays(people, settings.birthdays, earliest),
-      ...planNews(news, settings.news, earliest),
+      ...planNews(threads, settings.news, earliest),
+      ...planPromises(threads, settings.promises, earliest),
     ]
       .sort((a, b) => a.at.getTime() - b.at.getTime())
       .slice(0, MAX_DATED),
@@ -92,7 +95,8 @@ function planBirthdays(
   // Today's birthdays are next year's once the time has passed.
   const from = atTime(earliest, atTime(earliest, 0, time) < earliest ? 1 : 0, time);
   return people.flatMap((person) => {
-    if (!person.birthday || person.paused || person.kind !== 'keepInTouch') {
+    const wanted = person.kind === 'context' ? person.remindBirthday : !person.paused;
+    if (!person.birthday || !wanted) {
       return [];
     }
     const [year, month, date] = nextBirthday(person.birthday, toDay(from))
@@ -110,23 +114,56 @@ function planBirthdays(
 
 /** One for each person or group a day, which opens their page. */
 function planNews(
-  news: readonly DatedNews[],
+  threads: readonly DatedThread[],
   { enabled, time, when }: UserSettings['news'],
   earliest: Date
 ): PlannedNotification[] {
   if (!enabled) {
     return [];
   }
+  return planOncePerDay(
+    threads.filter(({ kind, day, heardOn }) => kind === 'theirs' && heardOn < day),
+    when === 'dayAfter' ? 1 : 0,
+    time,
+    earliest,
+    (name) =>
+      when === 'dayAfter'
+        ? `Ask how things went for ${name}`
+        : `Something's happening today for ${name}`
+  );
+}
+
+/** Having caught up doesn't matter: a promise is open until it's resolved. */
+function planPromises(
+  threads: readonly DatedThread[],
+  { enabled, time }: UserSettings['promises'],
+  earliest: Date
+): PlannedNotification[] {
+  if (!enabled) {
+    return [];
+  }
+  return planOncePerDay(
+    threads.filter(({ kind }) => kind === 'mine'),
+    0,
+    time,
+    earliest,
+    (name) => `Something for you to do today, for ${name}`
+  );
+}
+
+function planOncePerDay(
+  threads: readonly DatedThread[],
+  daysAfter: number,
+  time: string,
+  earliest: Date,
+  textFor: (name: string) => string
+): PlannedNotification[] {
   const planned = new Map<string, PlannedNotification>();
-  for (const { name, url, day, heardOn } of news) {
+  for (const { name, url, day } of threads) {
     const [year, month, date] = day.split('-').map(Number);
-    const at = atTime(new Date(year, month - 1, date), when === 'dayAfter' ? 1 : 0, time);
-    if (heardOn < day && at >= earliest) {
-      const text =
-        when === 'dayAfter'
-          ? `Ask how things went for ${name}`
-          : `Something's happening today for ${name}`;
-      planned.set(`${day} ${url}`, { at, text, url });
+    const at = atTime(new Date(year, month - 1, date), daysAfter, time);
+    if (at >= earliest) {
+      planned.set(`${day} ${url}`, { at, text: textFor(name), url });
     }
   }
   return [...planned.values()];

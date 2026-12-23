@@ -29,6 +29,8 @@ export interface Person {
   paused: boolean;
   /** Whether they're also suggested on their own while in a group. */
   remindSeparately: boolean;
+  /** Whether I'm reminded of their birthday although they're context only. */
+  remindBirthday: boolean;
   /** IDs of who I ask about them, for context people. Only they show their news. */
   askWith: string[];
   /** `YYYY-MM-DD` they can be suggested again, or null. */
@@ -74,6 +76,7 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     estimatedCatchUp: null,
     paused: false,
     remindSeparately: false,
+    remindBirthday: false,
     askWith: [],
   };
 }
