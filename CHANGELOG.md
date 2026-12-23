@@ -51,3 +51,6 @@
 ## v0.6.0 - 2026-12-23
 - 8fdeecc feat(journal): add a recap for seeing several people at once (#11)
 
+## v0.7.0 - 2026-12-23
+- 0b0472c feat(people): show connected people's news in full, and ask about it once (#12)
+
