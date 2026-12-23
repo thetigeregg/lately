@@ -66,3 +66,6 @@
 ## v0.11.0 - 2026-12-23
 - f71fe57 feat: suggest family and ask for connections both ways (#16)
 
+## v0.12.0 - 2026-12-23
+- 7a50eb2 feat: choose who to ask about context-only people (#17)
+
