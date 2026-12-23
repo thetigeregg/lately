@@ -42,7 +42,7 @@ Expected scale: 10-30 people to keep in touch with, plus context people.
 - A context person needs only a name; a connection to someone is encouraged.
 - They can be created while writing a note about someone else.
 - Anyone can be switched between types at any time without losing data.
-- Context people come last in the People list, under their own heading, and appear on connected people's pages.
+- Context people come last in the People list, under their own heading, and their news appears with the people I ask about them.
 
 **Person details** (all optional except name): birthday, where they live, time zone, and lasting facts such as gift ideas, allergies, or touchy subjects.
 
@@ -54,8 +54,8 @@ The time zone is picked from a list, which starts from where they live. If it is
 - A connection is shared by both people, and each side has its own word. Adding one asks for both, unless other connections already show which word fits.
 - Family is suggested from the connections there are: if Mom is my mother and Paul is my brother, their pages suggest she's his mother. I add or hide each one. A parent's spouse is suggested as a parent too, unless there are two already. An aunt or uncle is offered to each parent as a sibling until one is added. Two parents are suggested as married unless either is with someone else. In-laws come from marriages. Step-family and great-grandparents aren't worked out.
 - A relationship appears on both people's pages, worded correctly for each side.
-- Threads from connected people can appear in a recap: "Ask how Dave's baby is doing."
-- Someone I only follow through others, such as a cousin I ask my parents about, is context only and connected to them. Once I've caught up with any of those people, Today stops asking about that news, though it stays on their pages.
+- Threads from connected people I keep in touch with can appear in a recap: "Ask how Dave's baby is doing."
+- Someone I only follow through others, such as a cousin I ask my parents about, is context only. I choose who I "ask about them with", and only those people's pages, Today, and visit recaps show that news. No one is chosen by default; the news is then only on their own page and in Coming up. Once I've caught up with anyone chosen, Today stops asking about it, though it stays on their pages.
 
 ## Groups and families
 

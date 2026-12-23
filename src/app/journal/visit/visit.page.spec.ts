@@ -69,7 +69,10 @@ describe('VisitPage', () => {
     nina = await people.add(newPersonDetails('Nina', 'keepInTouch'));
     theo = await people.add(newPersonDetails('Theo', 'keepInTouch'));
     ray = await people.add(newPersonDetails('Ray', 'keepInTouch'));
-    leo = await people.add(newPersonDetails('Leo', 'context'));
+    leo = await people.add({
+      ...newPersonDetails('Leo', 'context'),
+      askWith: [nina.id, theo.id],
+    });
     await people.connect({
       fromId: nina.id,
       toId: leo.id,

@@ -90,7 +90,11 @@ export class PersonFormPage implements OnInit {
     const group = this.group()?.name;
     if (!this.keepInTouch()) {
       const leaving = group ? ` Saving takes them out of ${group}.` : '';
-      return `Context only: they matter to someone else's story, and you won't be nudged.${leaving}`;
+      const asking =
+        this.askWith().length > 0
+          ? "What's going on with them shows with the people you chose."
+          : "Choose who to ask, and what's going on with them shows there too.";
+      return `Context only: you won't be nudged to catch up with them. ${asking}${leaving}`;
     }
     if (this.paused()) {
       return group
@@ -122,6 +126,11 @@ export class PersonFormPage implements OnInit {
       : options;
   });
   readonly paused = signal(false);
+  /** Who I ask about them while they're context only. */
+  readonly askWith = signal<string[]>([]);
+  readonly askable = computed(() =>
+    this.people.keepInTouch().filter((person) => person.id !== this.id())
+  );
   readonly facts = signal('');
   readonly birthday = signal('');
   readonly yearUnknown = signal(false);
@@ -150,6 +159,11 @@ export class PersonFormPage implements OnInit {
     this.remindSeparately.set(person.remindSeparately);
     this.estimatedCatchUp.set(person.estimatedCatchUp);
     this.paused.set(person.paused);
+    this.askWith.set(
+      this.askable()
+        .map(({ id }) => id)
+        .filter((id) => person.askWith.includes(id))
+    );
     this.facts.set(person.facts);
     this.yearUnknown.set(person.birthday?.startsWith('--') ?? false);
     this.savedWithoutYear.set(this.yearUnknown() ? person.birthday : null);
@@ -212,6 +226,12 @@ export class PersonFormPage implements OnInit {
     }
   }
 
+  /** Chosen earlier, but context only for now, so not in the list. */
+  private askedBefore(): string[] {
+    const saved = this.people.find(this.id() ?? '')?.askWith ?? [];
+    return saved.filter((id) => this.people.find(id)?.kind === 'context');
+  }
+
   private details(): PersonDetails {
     const birthday = this.birthday();
     return {
@@ -221,6 +241,7 @@ export class PersonFormPage implements OnInit {
       estimatedCatchUp: this.estimatedCatchUp(),
       paused: this.paused(),
       remindSeparately: this.remindSeparately(),
+      askWith: [...this.askWith(), ...this.askedBefore()],
       facts: this.facts().trim(),
       birthday: birthday
         ? this.yearUnknown()

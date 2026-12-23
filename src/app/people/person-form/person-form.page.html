@@ -43,6 +43,19 @@
       <ion-item>
         <ion-toggle [(ngModel)]="paused">Pause reminders</ion-toggle>
       </ion-item>
+    } @else if (askable().length > 0) {
+      <ion-item>
+        <ion-select
+          label="Ask about them with"
+          placeholder="No one"
+          [multiple]="true"
+          [(ngModel)]="askWith"
+        >
+          @for (person of askable(); track person.id) {
+            <ion-select-option [value]="person.id">{{ person.name }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
     }
   </ion-list>
   <p class="list-note">{{ note() }}</p>

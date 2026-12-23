@@ -56,6 +56,12 @@ export class PersonPage {
 
   readonly id = input.required<string>();
   readonly person = computed(() => this.people.find(this.id()));
+  /** Who to ask about someone context only, such as "Mom or Dad". */
+  readonly askWith = computed(() => {
+    const person = this.person();
+    const names = person ? this.people.askedAboutWith(person).map(({ name }) => name) : [];
+    return new Intl.ListFormat('en', { type: 'disjunction' }).format(names);
+  });
   readonly timeThere = computed(() => timeThere(this.person()?.timeZone ?? null));
   readonly group = computed(() => this.groups.groupOf(this.id()));
   readonly connections = computed(() => this.people.connectionsOf(this.id()));

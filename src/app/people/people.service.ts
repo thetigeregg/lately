@@ -148,7 +148,17 @@ export class PeopleService {
     return link && role ? `${link.name}'s ${role}` : '';
   }
 
-  /** What's going on with them, then with the people connected to them. */
+  /** Who I ask about someone who's context only, from the people I keep in touch with. */
+  askedAboutWith(person: Person): Person[] {
+    return person.kind === 'context'
+      ? this.keepInTouch().filter(({ id }) => person.askWith.includes(id))
+      : [];
+  }
+
+  /**
+   * What's going on with them, then with the people connected to them. News of
+   * context people is only for those chosen to ask, connected or not.
+   */
   newsAround(personId: string): NewsItem[] {
     const person = this.find(personId);
     const talkedOn = (person && this.lastCaughtUpWith(person)?.day) ?? '';
@@ -157,28 +167,36 @@ export class PeopleService {
         .openThreads(id)
         .filter((thread) => thread.kind === 'theirs')
         .map((thread) => ({ thread, about, talkedOn }));
-    const seen = new Set<string>();
-    const connected = this.connectionsOf(personId).flatMap(({ person, role }) => {
-      if (!person || seen.has(person.id)) {
-        return [];
+    const roles = new Map<string, string>();
+    for (const { person: other, role } of this.connectionsOf(personId)) {
+      if (other && !roles.has(other.id)) {
+        roles.set(other.id, role);
       }
-      seen.add(person.id);
+    }
+    const asked = this.people().filter((other) =>
+      this.askedAboutWith(other).some(({ id }) => id === personId)
+    );
+    const connected = [...roles.keys()]
+      .flatMap((id) => this.find(id) ?? [])
+      .filter((other) => other.kind !== 'context');
+    const around = [...connected, ...asked].flatMap((other) => {
+      const role = roles.get(other.id);
       const heardOn =
-        person.kind === 'context'
-          ? this.lastHeardAbout(person)
-          : latest(talkedOn, this.lastCaughtUpWith(person)?.day ?? '');
-      return newsOf(person.id, `${person.name} (${role})`, heardOn);
+        other.kind === 'context'
+          ? this.lastHeardAbout(other)
+          : latest(talkedOn, this.lastCaughtUpWith(other)?.day ?? '');
+      return newsOf(other.id, role ? `${other.name} (${role})` : other.name, heardOn);
     });
-    return [...newsOf(personId, '', talkedOn), ...connected];
+    return [...newsOf(personId, '', talkedOn), ...around];
   }
 
   /**
    * For someone only followed through others: the last catch-up with them or
-   * anyone connected to them, or empty. News of a cousin could have come up
+   * anyone I ask about them, or empty. News of a cousin could have come up
    * with either parent, so it's asked about once.
    */
   private lastHeardAbout(person: Person): string {
-    return [person, ...this.connectionsOf(person.id).flatMap(({ person }) => person ?? [])]
+    return [person, ...this.askedAboutWith(person)]
       .map((other) => this.lastCaughtUpWith(other)?.day ?? '')
       .reduce(latest);
   }

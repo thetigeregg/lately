@@ -29,6 +29,8 @@ export interface Person {
   paused: boolean;
   /** Whether they're also suggested on their own while in a group. */
   remindSeparately: boolean;
+  /** IDs of who I ask about them, for context people. Only they show their news. */
+  askWith: string[];
   /** `YYYY-MM-DD` they can be suggested again, or null. */
   snoozedUntil: string | null;
   /** `YYYY-MM-DD` of the last "skip this time", which restarts the rhythm. */
@@ -72,5 +74,6 @@ export function newPersonDetails(name: string, kind: PersonKind): PersonDetails 
     estimatedCatchUp: null,
     paused: false,
     remindSeparately: false,
+    askWith: [],
   };
 }

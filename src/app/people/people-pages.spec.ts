@@ -321,6 +321,33 @@ describe('people pages', () => {
     expect(roles()).toHaveLength(4);
   });
 
+  it('chooses who to ask about someone context only', async () => {
+    const mom = await people.add(newPersonDetails('Mom', 'keepInTouch'));
+    const dave = await people.add(newPersonDetails('Dave', 'context'));
+    const page = open(PersonPage, dave.id);
+    expect(page.askWith()).toBe('');
+
+    const form = open(PersonFormPage, dave.id);
+    form.ngOnInit();
+    expect(form.askable().map(({ name }) => name)).toEqual(['Mom', 'Sam']);
+    expect(form.note()).toContain('Choose who to ask');
+    form.askWith.set([mom.id, sam.id]);
+    expect(form.note()).toContain('the people you chose');
+    await form.save();
+    expect(page.askWith()).toBe('Mom or Sam');
+
+    // Someone who's become context only isn't asked any more.
+    await people.update(mom.id, { ...mom, kind: 'context' });
+    expect(page.askWith()).toBe('Sam');
+    const again = open(PersonFormPage, dave.id);
+    again.ngOnInit();
+    expect(again.askWith()).toEqual([sam.id]);
+    // Until they're someone to keep in touch with again.
+    await again.save();
+    await people.update(mom.id, { ...mom, kind: 'keepInTouch' });
+    expect(page.askWith()).toBe('Mom or Sam');
+  });
+
   it('connecting asks both ways, only for what other connections do not show', async () => {
     const mom = await people.add(newPersonDetails('Mom', 'keepInTouch'));
     const page = open(ConnectPage, mom.id);
