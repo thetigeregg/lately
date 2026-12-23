@@ -158,3 +158,30 @@ export function relationFromWords(
     ? { type, label: '', reverseLabel: '' }
     : { type: 'custom', label: word, reverseLabel: reverseWord };
 }
+
+/**
+ * The words for `stored` once `added` is entered for the same two people, or
+ * null if they're different connections. "Brother" refines "sibling"; a neutral
+ * word leaves a specific one as it is.
+ */
+export function refinedBy(
+  stored: Relationship,
+  added: Relationship
+): Pick<Relationship, 'type' | 'label' | 'reverseLabel'> | null {
+  const refine = (viewerId: string): string | null => {
+    const before = connectionFor(stored, viewerId);
+    const after = connectionFor(added, viewerId);
+    if (!before || !after || before.otherId !== after.otherId) {
+      return null;
+    }
+    const choice = RELATION_CHOICES.find(({ words }) => words.includes(before.role.toLowerCase()));
+    if (!choice?.words.includes(after.role.toLowerCase())) {
+      return null;
+    }
+    return after.role === choice.name ? before.role : after.role;
+  };
+  // `label` is what `fromId` is to `toId`, so it's what `toId` sees.
+  const word = refine(stored.toId);
+  const reverseWord = refine(stored.fromId);
+  return word && reverseWord ? relationFromWords(word, reverseWord) : null;
+}

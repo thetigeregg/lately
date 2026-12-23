@@ -303,6 +303,24 @@ describe('people pages', () => {
     expect(people.connectionsOf(sam.id)).toMatchObject([{ name: 'Dave', role: 'sibling' }]);
   });
 
+  it('a more specific word updates a connection, and a neutral one leaves it', async () => {
+    const dave = await people.add(newPersonDetails('Dave', 'context'));
+    const roles = (): string[] =>
+      [dave.id, sam.id].flatMap((id) => people.connectionsOf(id).map(({ role }) => role));
+    const connect = (word: string, reverse: string, fromId = sam.id, toId = dave.id) =>
+      people.connect({ ...relationFromWords(word, reverse), fromId, toId });
+    await connect('sibling', 'sibling');
+    await connect('sister', 'sibling');
+    expect(roles()).toEqual(['sister', 'sibling']);
+    // Entered from the other side, without saying what Sam is again.
+    await connect('brother', 'sibling', dave.id, sam.id);
+    expect(roles()).toEqual(['sister', 'brother']);
+    await connect('sibling', 'sibling');
+    expect(roles()).toEqual(['sister', 'brother']);
+    await connect('friend', 'friend');
+    expect(roles()).toHaveLength(4);
+  });
+
   it('dialogs report whether a change was saved', async () => {
     expect(await TestBed.inject(PeopleDialogsService).attempt(() => Promise.resolve())).toBe(true);
   });
