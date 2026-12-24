@@ -367,7 +367,10 @@ export class LogPage {
     return added.length === 1 ? added[0].id : '';
   }
 
-  /** Already in this entry, or being followed, for them or their group. */
+  /**
+   * Already in this entry, or being followed, for them or their group. A
+   * group's needs the same title, since similar news may be about someone else.
+   */
   private isTracked({ personId, kind, title, day }: Suggestion): boolean {
     const wordsIn = (text: string): string[] =>
       searchable(text)
@@ -381,7 +384,8 @@ export class LogPage {
         [personId, groupId].includes(this.aboutId(thread)) &&
         thread.kind === kind &&
         (searchable(thread.title) === searchable(title) ||
-          (day !== null &&
+          (this.aboutId(thread) === personId &&
+            day !== null &&
             thread.day === day &&
             wordsIn(thread.title).some((word) => wordsIn(title).includes(word))))
     );

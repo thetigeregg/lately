@@ -166,6 +166,28 @@ describe('journal pages', () => {
       await page.suggest();
       expect(page.suggested()?.suggestions).toEqual([]);
     });
+
+    it('still suggests similar news about one of them on the same day', async () => {
+      const day = '2027-01-10';
+      await journal.addThread({
+        personId: '',
+        groupId,
+        kind: 'theirs',
+        title: 'Birthday dinner for Grandma',
+        day,
+      });
+      claude.readNote.mockResolvedValue(
+        JSON.stringify({
+          news: [{ person: 'Person1', what: 'Birthday scan', day }],
+          myPromises: [],
+          people: [],
+        })
+      );
+      const page = await open(LogPage, { group: groupId });
+      page.note.set('Sam has a birthday scan on January 10.');
+      await page.suggest();
+      expect(page.suggested()?.suggestions).toMatchObject([{ title: 'Birthday scan' }]);
+    });
   });
 
   it('brings back an unfinished note, until it is saved', async () => {
