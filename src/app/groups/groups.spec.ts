@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import { AppDb } from '../core/data/app-db';
 import { DexieStorageEngine } from '../core/data/dexie-storage-engine';
 import { STORAGE_ENGINE } from '../core/data/storage-engine';
-import type { Group, GroupDetails } from '../core/models/group';
+import type { GroupDetails } from '../core/models/group';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { toDay, today } from '../core/utils/day.util';
 import { JournalService } from '../journal/journal.service';
@@ -272,18 +272,15 @@ describe('groups', () => {
       askWith: [mom.id, dad.id],
     });
     await people.add({ ...newPersonDetails('Bo', 'context'), askWith: [dad.id] });
-    const group = {
-      id: 'g',
-      name: 'Parents',
-      memberIds: [mom.id, dad.id],
-      rhythmDays: 30,
-      catchUpWith: 'anyone',
-      paused: false,
-    } as Group;
-    const asked = (): string[] => people.askAboutWithGroup(group).map(({ who }) => who);
-    expect(asked()).toEqual(['Alex', 'Bo']);
+    const group = await groups.add(parents());
+    const page = open(GroupPage, { groupId: group.id });
+    expect(page.askAbout()).toBe('Ask about Alex and Bo');
+    // What's going on is listed instead.
+    await journal.addThread({ personId: alex.id, kind: 'theirs', title: 'Surgery', day: null });
+    expect(page.askAbout()).toBe('Ask about Bo');
     await people.update(dad.id, { ...dad, paused: true });
-    expect(asked()).toEqual([alex.name]);
+    expect(page.askAbout()).toBe('');
+    expect(people.askAboutWithGroup(group).map(({ who }) => who)).toEqual(['Alex']);
   });
 
   it('are not needed to ask about a cousin only once, whichever parent it came up with', async () => {
