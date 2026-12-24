@@ -19,6 +19,7 @@ import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { describeLastCaughtUp } from '../../journal/last-caught-up';
 import { JournalService } from '../../journal/journal.service';
 import { PeopleService } from '../../people/people.service';
+import { askAboutLine } from '../../today/today-planner';
 import { GroupsService } from '../groups.service';
 
 @Component({
@@ -78,5 +79,13 @@ export class GroupPage {
   readonly news = computed(() => {
     const group = this.group();
     return group ? this.people.newsAroundGroup(group).filter(({ thread }) => !thread.groupId) : [];
+  });
+  /** Everyone to ask its members about who has nothing listed, or empty. */
+  readonly askAbout = computed(() => {
+    const group = this.group();
+    const names = group
+      ? this.people.withoutNews(this.people.askAboutWithGroup(group)).map(({ who }) => who)
+      : [];
+    return names.length > 0 ? askAboutLine(names) : '';
   });
 }

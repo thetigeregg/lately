@@ -99,6 +99,11 @@
         />
       </ion-item>
     }
+    @if (askPair()) {
+      <ion-item>
+        <ion-toggle [(ngModel)]="ask">{{ askLabel() }}</ion-toggle>
+      </ion-item>
+    }
   </ion-list>
   @if (otherId() === newPerson) {
     <p class="list-note">They're added as context only. You can change that on their page.</p>

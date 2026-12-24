@@ -6,7 +6,7 @@ import { GroupsService } from '../groups/groups.service';
 import { lastCaughtUp, type LastCaughtUp } from '../journal/last-caught-up';
 import { suggestFamily, wordFor, type FamilySuggestion } from '../core/models/family';
 import type { Group } from '../core/models/group';
-import type { NewsItem, ReminderContext } from '../today/today-planner';
+import type { AskAbout, NewsItem, ReminderContext } from '../today/today-planner';
 import type { DatedThread } from '../notifications/notification-planner';
 import { LogDraftService } from '../journal/log-draft.service';
 import { JournalService } from '../journal/journal.service';
@@ -70,6 +70,7 @@ export class PeopleService {
       target: group,
       ...this.lastCaughtUpWithGroup(group),
       news: this.newsAroundGroup(group),
+      askAbout: this.takeTurns(this.askAboutWithGroup(group), group.memberIds),
     })),
     ...this.keepInTouch()
       .filter((person) => person.remindSeparately || !this.groups.groupOf(person.id))
@@ -79,6 +80,7 @@ export class PeopleService {
         last: this.lastCaughtUpWith(person),
         waitingFor: '',
         news: this.newsAround(person.id),
+        askAbout: this.takeTurns(this.askAboutWith(person.id), [person.id]),
       })),
   ]);
 
@@ -160,6 +162,63 @@ export class PeopleService {
       : [];
   }
 
+  /** Everyone context only I ask this person about. */
+  askAboutWith(personId: string): AskAbout[] {
+    const roles = this.rolesAround(personId);
+    return this.people()
+      .filter((other) => this.askedAboutWith(other).some(({ id }) => id === personId))
+      .map((other) => ({ personId: other.id, who: withRole(other.name, roles.get(other.id)) }));
+  }
+
+  /** The same for a group's members, each once. Paused members are left out. */
+  askAboutWithGroup(group: Group): AskAbout[] {
+    const all = new Map<string, AskAbout>();
+    for (const member of this.membersOf(group).filter((person) => !person.paused)) {
+      for (const item of this.askAboutWith(member.id)) {
+        all.set(item.personId, all.get(item.personId) ?? item);
+      }
+    }
+    return [...all.values()];
+  }
+
+  /** Leaves out those with something going on, for pages that list it anyway. */
+  withoutNews(people: readonly AskAbout[]): AskAbout[] {
+    return people.filter(
+      ({ personId }) => !this.journal.openThreads(personId).some(({ kind }) => kind === 'theirs')
+    );
+  }
+
+  /** Starts the list two people further along after each day we caught up. */
+  private takeTurns(people: AskAbout[], withIds: readonly string[]): AskAbout[] {
+    const days = new Set(
+      withIds.flatMap((id) =>
+        this.journal
+          .history(id)
+          .filter(({ catchUp }) => catchUp)
+          .map(({ day }) => day)
+      )
+    );
+    const start = people.length > 0 ? (days.size * 2) % people.length : 0;
+    return [...people.slice(start), ...people.slice(0, start)];
+  }
+
+  /** What everyone connected to this person is to them, by ID. */
+  private rolesAround(personId: string): Map<string, string> {
+    const roles = new Map<string, string>();
+    for (const { person: other, role } of this.connectionsOf(personId)) {
+      if (other && !roles.has(other.id)) {
+        roles.set(other.id, role);
+      }
+    }
+    return roles;
+  }
+
+  /** Chooses whether I ask one person about someone context only. */
+  async setAskWith(aboutId: string, withId: string, ask: boolean): Promise<void> {
+    const others = (this.find(aboutId)?.askWith ?? []).filter((id) => id !== withId);
+    await this.change(aboutId, { askWith: ask ? [...others, withId] : others });
+  }
+
   /**
    * What's going on with them, then with the people connected to them. News of
    * context people is only for those chosen to ask, connected or not.
@@ -172,12 +231,7 @@ export class PeopleService {
         .openThreads(id)
         .filter((thread) => thread.kind === 'theirs')
         .map((thread) => ({ thread, about, talkedOn }));
-    const roles = new Map<string, string>();
-    for (const { person: other, role } of this.connectionsOf(personId)) {
-      if (other && !roles.has(other.id)) {
-        roles.set(other.id, role);
-      }
-    }
+    const roles = this.rolesAround(personId);
     const asked = this.people().filter((other) =>
       this.askedAboutWith(other).some(({ id }) => id === personId)
     );
@@ -185,12 +239,11 @@ export class PeopleService {
       .flatMap((id) => this.find(id) ?? [])
       .filter((other) => other.kind !== 'context');
     const around = [...connected, ...asked].flatMap((other) => {
-      const role = roles.get(other.id);
       const heardOn =
         other.kind === 'context'
           ? this.lastHeardAbout(other)
           : latest(talkedOn, this.lastCaughtUpWith(other)?.day ?? '');
-      return newsOf(other.id, role ? `${other.name} (${role})` : other.name, heardOn);
+      return newsOf(other.id, withRole(other.name, roles.get(other.id)), heardOn);
     });
     return [...newsOf(personId, '', talkedOn), ...around];
   }
@@ -428,6 +481,11 @@ export class PeopleService {
     await this.storage.deleteRelationship(relationshipId);
     this.relationships.update((all) => all.filter((r) => r.id !== relationshipId));
   }
+}
+
+/** "Leo (child)", or just the name if they aren't connected. */
+function withRole(name: string, role: string | undefined): string {
+  return role ? `${name} (${role})` : name;
 }
 
 /** Of two days, either of which can be empty. */

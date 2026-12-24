@@ -133,6 +133,19 @@ describe('VisitPage', () => {
     ]);
   });
 
+  it('says who to ask about once, unless they are there or have news', async () => {
+    const page = await open(VisitPage);
+    const mia = await people.add({
+      ...newPersonDetails('Mia', 'context'),
+      askWith: [nina.id, theo.id],
+    });
+    const asked = (): string[] => page.recaps().map(({ askAbout }) => askAbout);
+    page.personIds.set([nina.id, theo.id]);
+    expect(asked()).toEqual(['Ask about Mia', '']);
+    page.personIds.set([nina.id, mia.id]);
+    expect(asked()).toEqual(['', '']);
+  });
+
   it('adds and takes out a whole group', async () => {
     const page = await open(VisitPage);
     page.personIds.set([nina.id, ray.id]);

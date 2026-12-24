@@ -27,6 +27,7 @@ function context(
     last: lastCaughtUp(person, logged),
     waitingFor: '',
     news: news.map((item) => ({ ...item, talkedOn: item.talkedOn || (lastDay ?? '') })),
+    askAbout: [],
   };
 }
 
@@ -110,6 +111,34 @@ describe('suggestPeople', () => {
     expect(suggestPeople([waiting], DAY)[0].reasons).toEqual([
       expect.stringMatching(/^Last caught up with Dad .* ago$/),
     ]);
+  });
+
+  it('names up to two people to ask about, with what is going on now', () => {
+    const askAbout = ['Leo', 'Sam', 'Zoe'].map((name) => ({ personId: name, who: `${name} (x)` }));
+    const about = (personId: string, title: string, day: string | null): NewsItem => {
+      const item = news(title, day, `${personId} (x)`);
+      return { ...item, thread: { ...item.thread, personId } };
+    };
+    const reasons = (...items: NewsItem[]): string[] =>
+      suggestPeople([{ ...context('A', '2027-05-01', {}, items), askAbout }], DAY)[0].reasons;
+    expect(reasons()[0]).toBe('Ask about Leo (x) and Sam (x)');
+    expect(reasons(about('Leo', 'School', null)).slice(0, 2)).toEqual([
+      'Ask about Leo (x): School',
+      'Ask about Sam (x)',
+    ]);
+    expect(reasons(about('Leo', 'Exam', '2027-06-16'))[0]).toBe(
+      'Ask about Leo (x): Exam, tomorrow'
+    );
+    // Recent news names Leo already, so the next two get a turn.
+    expect(reasons(about('Leo', 'Exam', '2027-06-14')).slice(0, 2)).toEqual([
+      'Leo (x): Exam was yesterday',
+      'Ask about Sam (x) and Zoe (x)',
+    ]);
+  });
+
+  it('is not due sooner because there is someone to ask about', () => {
+    const askAbout = [{ personId: 'Leo', who: 'Leo' }];
+    expect(names({ ...context('A', '2027-06-10'), askAbout })).toEqual([]);
   });
 });
 

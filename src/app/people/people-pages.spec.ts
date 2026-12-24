@@ -1,6 +1,11 @@
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActionSheetController, AlertController, NavController } from '@ionic/angular';
+import {
+  ActionSheetController,
+  AlertController,
+  NavController,
+  type ToggleCustomEvent,
+} from '@ionic/angular';
 import { vi } from 'vitest';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { ME_ID, relationFromWords } from '../core/models/relationship';
@@ -334,7 +339,7 @@ describe('people pages', () => {
     form.askWith.set([mom.id, sam.id]);
     form.remindBirthday.set(true);
     expect(form.birthdayRemindersOff()).toBe(true);
-    expect(form.note()).toContain('the people you chose');
+    expect(form.note()).toContain('ask the people you chose');
     await form.save();
     expect(page.askWith()).toBe('Mom or Sam');
     expect(page.person()?.remindBirthday).toBe(true);
@@ -349,6 +354,85 @@ describe('people pages', () => {
     await again.save();
     await people.update(mom.id, { ...mom, kind: 'keepInTouch' });
     expect(page.askWith()).toBe('Mom or Sam');
+  });
+
+  it('connecting can choose to ask about someone context only, off unless chosen', async () => {
+    const page = open(ConnectPage, sam.id);
+    page.chooseOther(ME_ID);
+    expect(page.askPair()).toBeNull();
+    page.chooseOther(page.newPerson);
+    expect([page.askLabel(), page.ask()]).toEqual(['Ask Sam about them', false]);
+    page.newName.set('Leo');
+    expect(page.askLabel()).toBe('Ask Sam about Leo');
+    page.chooseType('child');
+    page.ask.set(true);
+    await page.save();
+    const [leo] = people.search('Leo');
+    expect(leo.askWith).toEqual([sam.id]);
+    expect(open(PersonPage, sam.id).askAbout()).toBe('Ask about Leo (child)');
+
+    // From the other page it's the same choice, and starts as it is.
+    const other = open(ConnectPage, leo.id);
+    other.chooseOther(sam.id);
+    expect([other.askLabel(), other.ask()]).toEqual(['Ask Sam about Leo', true]);
+    other.chooseType('friend');
+    other.ask.set(false);
+    await other.save();
+    expect(people.find(leo.id)?.askWith).toEqual([]);
+  });
+
+  it('person page switches asking on and off, and back if saving fails', async () => {
+    const mom = await people.add(newPersonDetails('Mom', 'keepInTouch'));
+    const leo = await people.add({ ...newPersonDetails('Leo', 'context'), askWith: [mom.id] });
+    await people.connect({ ...relationFromWords('child', 'parent'), fromId: leo.id, toId: sam.id });
+    const page = open(PersonPage, sam.id);
+    expect(page.canAskAbout(page.connections()[0])).toBe(true);
+    expect(
+      open(PersonPage, leo.id)
+        .connections()
+        .map((c) => page.canAskAbout(c))
+    ).toEqual([false]);
+    const flip = async (checked: boolean): Promise<boolean> => {
+      const target = { checked };
+      const event = { detail: { checked }, target } as unknown as ToggleCustomEvent;
+      await page.setAskAbout(leo, event);
+      return target.checked;
+    };
+    expect(await flip(true)).toBe(true);
+    expect(people.find(leo.id)?.askWith).toEqual([mom.id, sam.id]);
+    expect(page.askAbout()).toBe('Ask about Leo (child)');
+    // What's going on is listed instead.
+    const thread = { personId: leo.id, kind: 'theirs', title: 'School', day: null } as const;
+    await TestBed.inject(JournalService).addThread(thread);
+    expect(page.askAbout()).toBe('');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.putPerson.mockRejectedValueOnce(new Error('Full'));
+    expect(await flip(false)).toBe(true);
+    expect(people.find(leo.id)?.askWith).toEqual([mom.id, sam.id]);
+    await flip(false);
+    expect(people.find(leo.id)?.askWith).toEqual([mom.id]);
+  });
+
+  it('takes turns with who to ask about after each day we catch up', async () => {
+    const journal = TestBed.inject(JournalService);
+    for (const name of ['Ana', 'Ben', 'Cleo']) {
+      await people.add({ ...newPersonDetails(name, 'context'), askWith: [sam.id] });
+    }
+    const turns = (): string =>
+      people
+        .reminderContexts()[0]
+        .askAbout.map(({ who }) => who)
+        .join();
+    const log = (day: string, catchUp = true) =>
+      journal.saveInteraction({ personIds: [sam.id], method: 'text', day, catchUp, note: '' }, []);
+    expect(turns()).toBe('Ana,Ben,Cleo');
+    await log('2026-01-01');
+    expect(turns()).toBe('Cleo,Ana,Ben');
+    await log('2026-01-01');
+    await log('2026-01-02', false);
+    expect(turns()).toBe('Cleo,Ana,Ben');
+    await log('2026-01-03');
+    expect(turns()).toBe('Ben,Cleo,Ana');
   });
 
   it('connecting asks both ways, only for what other connections do not show', async () => {
