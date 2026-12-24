@@ -75,3 +75,6 @@
 ## v0.14.0 - 2026-12-23
 - b5a4841 feat(notifications): remind me at a time I choose (#19)
 
+## v0.15.0 - 2026-12-24
+- 91452f3 feat(journal): follow up on a group when logging contact (#20)
+
