@@ -78,3 +78,6 @@
 ## v0.15.0 - 2026-12-24
 - 91452f3 feat(journal): follow up on a group when logging contact (#20)
 
+## v0.16.0 - 2026-12-24
+- 509f54c feat(people): remind me to ask about connections (#21)
+
