@@ -79,7 +79,7 @@ const DRAFT_DELAY_MS = 400;
 })
 export class LogPage {
   private readonly peopleService = inject(PeopleService);
-  private readonly groups = inject(GroupsService);
+  private readonly groupsService = inject(GroupsService);
   private readonly journal = inject(JournalService);
   private readonly drafts = inject(LogDraftService);
   private readonly dialogs = inject(PeopleDialogsService);
@@ -99,6 +99,8 @@ export class LogPage {
     ...this.peopleService.keepInTouch(),
     ...this.peopleService.people().filter((person) => person.kind === 'context'),
   ]);
+
+  readonly groups = this.groupsService.groups;
 
   readonly method = signal<ContactMethod>('call');
   readonly personIds = signal<string[]>([]);
@@ -139,7 +141,7 @@ export class LogPage {
       !this.saving() &&
       this.personIds().length > 0 &&
       this.day() !== '' &&
-      this.threads().every((thread) => thread.title.trim() && thread.personId)
+      this.threads().every((thread) => thread.title.trim() && this.aboutId(thread))
   );
 
   private readonly state = computed<Omit<LogDraft, 'id'>>(() => ({
@@ -223,11 +225,41 @@ export class LogPage {
     }
   }
 
+  /** About the group when logging from it with everyone in it, otherwise the first person. */
   addThread(): void {
+    const from = this.startedFor?.kind === 'group' ? this.startedFor.id : '';
+    const everyone = this.groupsService
+      .find(from)
+      ?.memberIds.every((id) => this.personIds().includes(id));
     this.threads.update((threads) => [
       ...threads,
-      { personId: this.personIds().at(0) ?? '', kind: 'theirs', title: '', day: null },
+      {
+        personId: everyone ? '' : (this.personIds().at(0) ?? ''),
+        ...(everyone ? { groupId: from } : {}),
+        kind: 'theirs',
+        title: '',
+        day: null,
+      },
     ]);
+  }
+
+  /** The group or person it's about, or empty until one is chosen. */
+  aboutId({ groupId, personId }: ThreadDetails): string {
+    return groupId ? (this.groupsService.find(groupId)?.id ?? '') : personId;
+  }
+
+  /** Makes it about a group or a person. */
+  setAbout(index: number, id: string): void {
+    const isGroup = this.groupsService.find(id) !== undefined;
+    this.threads.update((threads) =>
+      threads.map((thread, i) => {
+        if (i !== index) {
+          return thread;
+        }
+        const { groupId: _groupId, ...rest } = thread;
+        return isGroup ? { ...rest, personId: '', groupId: id } : { ...rest, personId: id };
+      })
+    );
   }
 
   changeThread(index: number, change: Partial<ThreadDetails>): void {
@@ -335,20 +367,25 @@ export class LogPage {
     return added.length === 1 ? added[0].id : '';
   }
 
-  /** Already in this entry, or being followed. */
+  /**
+   * Already in this entry, or being followed, for them or their group. A
+   * group's needs the same title, since similar news may be about someone else.
+   */
   private isTracked({ personId, kind, title, day }: Suggestion): boolean {
     const wordsIn = (text: string): string[] =>
       searchable(text)
         .split(/[^\p{L}\p{N}]+/u)
         .filter((word) => word.length > 3);
-    const theirs = personId ? this.journal.openThreads(personId) : [];
+    const groupId = this.groupsService.groupOf(personId)?.id;
+    const theirs = [personId, groupId].flatMap((id) => (id ? this.journal.openThreads(id) : []));
     return [...this.threads(), ...theirs].some(
       (thread) =>
         personId !== '' &&
-        thread.personId === personId &&
+        [personId, groupId].includes(this.aboutId(thread)) &&
         thread.kind === kind &&
         (searchable(thread.title) === searchable(title) ||
-          (day !== null &&
+          (this.aboutId(thread) === personId &&
+            day !== null &&
             thread.day === day &&
             wordsIn(thread.title).some((word) => wordsIn(title).includes(word))))
     );
@@ -369,7 +406,7 @@ export class LogPage {
   async addPersonToThread(index: number): Promise<void> {
     const id = await this.dialogs.addSomeoneNew(this.personIds().at(0) ?? null, 'context');
     if (id) {
-      this.changeThread(index, { personId: id });
+      this.setAbout(index, id);
     }
   }
 
@@ -420,7 +457,7 @@ export class LogPage {
       return;
     }
     const ids = this.personIds();
-    const group = this.groups.find(this.group() ?? '');
+    const group = this.groupsService.find(this.group() ?? '');
     if (group?.memberIds.some((id) => ids.includes(id))) {
       await this.nav.navigateBack(['/tabs/people/group', group.id]);
       return;
@@ -431,7 +468,7 @@ export class LogPage {
   }
 
   private startOver(): void {
-    const group = this.groups.find(this.group() ?? '');
+    const group = this.groupsService.find(this.group() ?? '');
     const person = this.peopleService.find(this.person() ?? '');
     const visitors = (this.visitors() ?? '').split(',').filter((id) => this.peopleService.find(id));
     this.draftId = crypto.randomUUID();
@@ -462,7 +499,13 @@ export class LogPage {
     this.startedFor = startedFor ?? null;
     this.show(
       { ...details, personIds: details.personIds.filter(exists) },
-      threads.map((thread) => (exists(thread.personId) ? thread : { ...thread, personId: '' }))
+      threads.map(({ groupId, ...thread }) =>
+        groupId && this.groupsService.find(groupId)
+          ? { ...thread, groupId }
+          : exists(thread.personId)
+            ? thread
+            : { ...thread, personId: '' }
+      )
     );
     this.draftRestored.set(true);
   }

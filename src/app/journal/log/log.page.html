@@ -126,9 +126,12 @@
           <ion-select
             label="About"
             placeholder="Choose"
-            [ngModel]="thread.personId"
-            (ngModelChange)="changeThread($index, { personId: $event })"
+            [ngModel]="aboutId(thread)"
+            (ngModelChange)="setAbout($index, $event)"
           >
+            @for (group of groups(); track group.id) {
+              <ion-select-option [value]="group.id">{{ group.name }}</ion-select-option>
+            }
             @for (person of people(); track person.id) {
               <ion-select-option [value]="person.id">{{ person.name }}</ion-select-option>
             }
