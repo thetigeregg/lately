@@ -94,8 +94,8 @@ export class PersonFormPage implements OnInit {
       const leaving = group ? ` Saving takes them out of ${group}.` : '';
       const asking =
         this.askWith().length > 0
-          ? "What's going on with them shows with the people you chose."
-          : "Choose who to ask, and what's going on with them shows there too.";
+          ? "You'll be reminded to ask the people you chose about them."
+          : "Choose who to ask, and you'll be reminded to when it's time to catch up.";
       return `Context only: you won't be nudged to catch up with them. ${asking}${leaving}`;
     }
     if (this.paused()) {

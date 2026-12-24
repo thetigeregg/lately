@@ -21,6 +21,7 @@ import {
   IonSelect,
   IonSelectOption,
   IonTitle,
+  IonToggle,
   IonToolbar,
   NavController,
 } from '@ionic/angular';
@@ -50,6 +51,7 @@ const CUSTOM = 'custom';
     IonSelect,
     IonSelectOption,
     IonTitle,
+    IonToggle,
     IonToolbar,
   ],
 })
@@ -85,6 +87,7 @@ export class ConnectPage {
   readonly label = signal('');
   readonly reverseLabel = signal('');
   readonly saving = signal(false);
+  readonly ask = signal(false);
 
   readonly others = computed(() =>
     this.people.people().filter((person) => person.id !== this.id())
@@ -96,6 +99,29 @@ export class ConnectPage {
       return this.newName().trim() || 'They';
     }
     return (otherId && this.people.find(otherId)?.name) || 'They';
+  });
+
+  /** Who I could ask about whom: one I keep in touch with, about one who's context only. */
+  readonly askPair = computed(() => {
+    const person = this.people.find(this.id());
+    const otherId = this.otherId();
+    if (!person || !otherId || otherId === ME_ID) {
+      return null;
+    }
+    const other = this.people.find(otherId);
+    const [me, them] = [
+      { id: person.id, name: person.name, kind: person.kind },
+      { id: otherId, name: this.otherName(), kind: other?.kind ?? 'context' },
+    ];
+    if (me.kind === them.kind) {
+      return null;
+    }
+    return me.kind === 'context' ? { about: me, with: them } : { about: them, with: me };
+  });
+  readonly askLabel = computed(() => {
+    const pair = this.askPair();
+    const about = pair?.about.name === 'They' ? 'them' : pair?.about.name;
+    return pair ? `Ask ${pair.with.name} about ${about ?? ''}` : '';
   });
 
   /** "Priya is Sam's", completed by the chosen role. */
@@ -138,6 +164,10 @@ export class ConnectPage {
 
   chooseOther(id: string): void {
     this.otherId.set(id);
+    const pair = this.askPair();
+    this.ask.set(
+      (pair && this.people.find(pair.about.id)?.askWith.includes(pair.with.id)) ?? false
+    );
     // A word I picked myself stays.
     if (this.word() === this.filledInWord) {
       this.fillInWord();
@@ -167,11 +197,19 @@ export class ConnectPage {
         ? ({ type: CUSTOM, label: this.label(), reverseLabel: this.reverseLabel() } as const)
         : relationFromWords(this.word(), this.reverseWord());
     const relationship = { ...relation, toId: this.id() };
-    const saved = await this.dialogs.attempt(() =>
-      otherId === NEW_PERSON
-        ? this.people.addConnected(newPersonDetails(this.newName(), 'context'), relationship)
-        : this.people.connect({ ...relationship, fromId: otherId })
-    );
+    const pair = this.askPair();
+    const saved = await this.dialogs.attempt(async () => {
+      if (otherId === NEW_PERSON) {
+        const askWith = pair && this.ask() ? [pair.with.id] : [];
+        const details = { ...newPersonDetails(this.newName(), 'context'), askWith };
+        await this.people.addConnected(details, relationship);
+        return;
+      }
+      await this.people.connect({ ...relationship, fromId: otherId });
+      if (pair) {
+        await this.people.setAskWith(pair.about.id, pair.with.id, this.ask());
+      }
+    });
     this.saving.set(false);
     if (saved) {
       await this.nav.navigateBack(['/tabs/people', this.id()]);

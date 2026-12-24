@@ -70,6 +70,11 @@
         @for (item of recap.threads; track item.thread.id) {
           <ng-container [ngTemplateOutlet]="threadRow" [ngTemplateOutletContext]="{ item }" />
         }
+        @if (recap.askAbout) {
+          <ion-item>
+            <ion-label class="ion-text-wrap">{{ recap.askAbout }}</ion-label>
+          </ion-item>
+        }
       </ion-list>
     }
     <ion-button

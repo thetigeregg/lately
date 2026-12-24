@@ -12,9 +12,11 @@ import {
   IonListHeader,
   IonRouterLink,
   IonTitle,
+  IonToggle,
   IonToolbar,
+  type ToggleCustomEvent,
 } from '@ionic/angular';
-import { CONTACT_METHOD_LABELS, rhythmLabel } from '../../core/models/person';
+import { CONTACT_METHOD_LABELS, rhythmLabel, type Person } from '../../core/models/person';
 import { relationFromWords } from '../../core/models/relationship';
 import type { Interaction } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
@@ -22,6 +24,7 @@ import { timeThere } from '../../core/utils/time-zone.util';
 import { describeLastCaughtUp } from '../../journal/last-caught-up';
 import { GroupsService } from '../../groups/groups.service';
 import { JournalService } from '../../journal/journal.service';
+import { askAboutLine } from '../../today/today-planner';
 import { PeopleDialogsService } from '../people-dialogs.service';
 import { PeopleService, type FamilyMember, type PersonConnection } from '../people.service';
 
@@ -41,6 +44,7 @@ import { PeopleService, type FamilyMember, type PersonConnection } from '../peop
     IonListHeader,
     IonRouterLink,
     IonTitle,
+    IonToggle,
     IonToolbar,
     RouterLink,
   ],
@@ -93,6 +97,14 @@ export class PersonPage {
     this.people.newsAround(this.id()).filter((item) => item.about)
   );
 
+  /** Everyone to ask them about who has nothing listed, or empty. */
+  readonly askAbout = computed(() => {
+    const names = this.people
+      .withoutNews(this.people.askAboutWith(this.id()))
+      .map(({ who }) => who);
+    return names.length > 0 ? askAboutLine(names) : '';
+  });
+
   readonly details = computed(() => {
     const person = this.person();
     if (!person) {
@@ -142,6 +154,21 @@ export class PersonPage {
     this.changingFamily.set(true);
     await this.dialogs.attempt(change);
     this.changingFamily.set(false);
+  }
+
+  /** Whether I can choose to ask this person about someone connected to them. */
+  canAskAbout({ person: other }: PersonConnection): boolean {
+    return this.person()?.kind === 'keepInTouch' && other?.kind === 'context';
+  }
+
+  async setAskAbout(other: Person, event: ToggleCustomEvent): Promise<void> {
+    const { checked } = event.detail;
+    const saved = await this.dialogs.attempt(() =>
+      this.people.setAskWith(other.id, this.id(), checked)
+    );
+    if (!saved) {
+      event.target.checked = !checked;
+    }
   }
 
   async disconnect(connection: PersonConnection): Promise<void> {

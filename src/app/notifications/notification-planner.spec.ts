@@ -29,6 +29,7 @@ function plan(people: Person[], wanted: UserSettings): PlannedNotification[] {
     target,
     last: lastCaughtUp(target, undefined),
     waitingFor: '',
+    askAbout: [],
     news: [],
   }));
   return planNotifications(contexts, people, [], wanted, NOW);
@@ -202,6 +203,7 @@ describe('planNotifications for dated news', () => {
       target,
       last: lastCaughtUp(target, undefined),
       waitingFor: '',
+      askAbout: [],
       news: [],
     }));
     const planned = planNotifications(
@@ -314,6 +316,7 @@ describe('planNotifications at times I chose', () => {
         target: person('Riveras', snoozed),
         last: null,
         waitingFor: '',
+        askAbout: [],
         news: [],
       };
       expect(planNotifications([context], [], [], DEFAULT_SETTINGS, NOW)[0].url).toBe(

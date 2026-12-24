@@ -266,6 +266,23 @@ describe('groups', () => {
     expect(reasons()).toEqual([]);
   });
 
+  it('ask about someone once, leaving out paused members', async () => {
+    const alex = await people.add({
+      ...newPersonDetails('Alex', 'context'),
+      askWith: [mom.id, dad.id],
+    });
+    await people.add({ ...newPersonDetails('Bo', 'context'), askWith: [dad.id] });
+    const group = await groups.add(parents());
+    const page = open(GroupPage, { groupId: group.id });
+    expect(page.askAbout()).toBe('Ask about Alex and Bo');
+    // What's going on is listed instead.
+    await journal.addThread({ personId: alex.id, kind: 'theirs', title: 'Surgery', day: null });
+    expect(page.askAbout()).toBe('Ask about Bo');
+    await people.update(dad.id, { ...dad, paused: true });
+    expect(page.askAbout()).toBe('');
+    expect(people.askAboutWithGroup(group).map(({ who }) => who)).toEqual(['Alex']);
+  });
+
   it('are not needed to ask about a cousin only once, whichever parent it came up with', async () => {
     const day = (daysAgo: number): string => {
       const date = new Date();

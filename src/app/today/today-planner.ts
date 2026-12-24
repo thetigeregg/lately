@@ -7,6 +7,8 @@ import { daysBetween, relativeDay, toDay } from '../core/utils/day.util';
 export const COMING_UP_DAYS = 14;
 /** How long after something happens it's still worth asking about. */
 const ASK_ABOUT_DAYS = 14;
+/** How many people a suggestion says to ask about, besides those with recent news. */
+const MAX_ASK_ABOUT = 2;
 
 /** Something going on with someone, or with a person connected to them. */
 export interface NewsItem {
@@ -15,6 +17,13 @@ export interface NewsItem {
   about: string;
   /** The last catch-up where it could have come up, or empty. */
   talkedOn: string;
+}
+
+/** Someone context only to ask about, news or not. */
+export interface AskAbout {
+  personId: string;
+  /** Such as "Leo (child)". */
+  who: string;
 }
 
 /** What a person and a group have in common for reminders. */
@@ -30,6 +39,8 @@ export interface ReminderContext {
   /** The member a group is waiting for, or empty. */
   waitingFor: string;
   news: readonly NewsItem[];
+  /** Everyone to ask about, those whose turn it is first. */
+  askAbout: readonly AskAbout[];
 }
 
 export interface Suggestion {
@@ -58,7 +69,7 @@ export function suggestPeople(
 }
 
 function rank(
-  { kind, target, last, waitingFor, news }: ReminderContext,
+  { kind, target, last, waitingFor, news, askAbout }: ReminderContext,
   day: string,
   time: string
 ): (Suggestion & { rank: number }) | null {
@@ -84,8 +95,43 @@ function rank(
     ({ thread, about }) =>
       `${about ? `${about}: ` : ''}${thread.title} was ${relativeDay(thread.day ?? day, day)}`
   );
-  reasons.push(describeLastCaughtUp(last, day, waitingFor));
+  const alreadyNamed = new Set(happened.map(({ thread }) => thread.personId));
+  reasons.push(
+    ...describeAskAbout(
+      askAbout.filter(({ personId }) => !alreadyNamed.has(personId)).slice(0, MAX_ASK_ABOUT),
+      news,
+      day
+    ),
+    describeLastCaughtUp(last, day, waitingFor)
+  );
   return { kind, target, reasons, rank: (happened.length > 0 ? 1_000_000 : 0) + overdue };
+}
+
+/** What's going on with each of them now or, for those with nothing, just their names together. */
+function describeAskAbout(
+  people: readonly AskAbout[],
+  news: readonly NewsItem[],
+  day: string
+): string[] {
+  const names: string[] = [];
+  const withNews: string[] = [];
+  for (const { personId, who } of people) {
+    const thread = news.find(
+      (item) => item.thread.personId === personId && (!item.thread.day || item.thread.day >= day)
+    )?.thread;
+    if (thread) {
+      const when = thread.day ? `, ${relativeDay(thread.day, day)}` : '';
+      withNews.push(`Ask about ${who}: ${thread.title}${when}`);
+    } else {
+      names.push(who);
+    }
+  }
+  return [...withNews, ...(names.length > 0 ? [askAboutLine(names)] : [])];
+}
+
+/** "Ask about Leo (child) and Sam (spouse)". */
+export function askAboutLine(names: readonly string[]): string {
+  return `Ask about ${new Intl.ListFormat('en').format(names)}`;
 }
 
 function isSnoozed(

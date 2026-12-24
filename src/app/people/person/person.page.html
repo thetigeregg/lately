@@ -67,10 +67,6 @@
             }
           </ion-label>
         </ion-item>
-      } @empty {
-        <ion-item>
-          <ion-label color="medium">Nothing to follow up on</ion-label>
-        </ion-item>
       }
       @for (item of connectedThreads(); track item.thread.id) {
         <ion-item [routerLink]="['/tabs/people/thread', item.thread.id]" [detail]="true">
@@ -84,6 +80,15 @@
               <p>Latest: {{ latest.text }}</p>
             }
           </ion-label>
+        </ion-item>
+      }
+      @if (askAbout(); as line) {
+        <ion-item>
+          <ion-label class="ion-text-wrap">{{ line }}</ion-label>
+        </ion-item>
+      } @else if (openThreads().length + connectedThreads().length === 0) {
+        <ion-item>
+          <ion-label color="medium">Nothing to follow up on</ion-label>
         </ion-item>
       }
     </ion-list>
@@ -115,7 +120,7 @@
         <ion-button [routerLink]="['/tabs/people', id(), 'connect']">Add</ion-button>
       </ion-list-header>
       @for (connection of connections(); track connection.relationshipId) {
-        <ion-item>
+        <ion-item [lines]="canAskAbout(connection) ? 'none' : undefined">
           <ion-label>
             @if (connection.person; as other) {
               <a class="person-link" [routerLink]="['/tabs/people', other.id]">{{ other.name }}</a>
@@ -134,6 +139,16 @@
             Remove
           </ion-button>
         </ion-item>
+        @if (canAskAbout(connection) && connection.person; as other) {
+          <ion-item>
+            <ion-toggle
+              [checked]="other.askWith.includes(id())"
+              (ionChange)="setAskAbout(other, $event)"
+            >
+              Ask {{ person.name }} about {{ other.name }}
+            </ion-toggle>
+          </ion-item>
+        }
       } @empty {
         <ion-item>
           <ion-label color="medium">No connections yet</ion-label>

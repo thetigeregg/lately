@@ -24,6 +24,7 @@ import type { Thread } from '../../core/models/journal';
 import { formatDay, relativeDay } from '../../core/utils/day.util';
 import { GroupsService } from '../../groups/groups.service';
 import { PeopleService } from '../../people/people.service';
+import { askAboutLine } from '../../today/today-planner';
 import { JournalService } from '../journal.service';
 import { describeLastCaughtUp } from '../last-caught-up';
 
@@ -94,7 +95,7 @@ export class VisitPage {
 
   readonly recaps = computed(() => {
     const chosen = this.chosen();
-    // Someone connected to several of them is listed under the first.
+    // Someone connected to several of them is listed under the first. Holds threads and people.
     const listed = new Set<string>();
     return chosen.map((person) => {
       const group = this.groupsService.groupOf(person.id);
@@ -110,10 +111,19 @@ export class VisitPage {
       for (const { thread } of threads) {
         listed.add(thread.id);
       }
+      const askAbout = this.peopleService
+        .withoutNews(this.peopleService.askAboutWith(person.id))
+        .filter(
+          ({ personId }) => !listed.has(personId) && !chosen.some(({ id }) => id === personId)
+        );
+      for (const { personId } of askAbout) {
+        listed.add(personId);
+      }
       return {
         person,
         last: describeLastCaughtUp(this.peopleService.lastCaughtUpWith(person)),
         threads,
+        askAbout: askAbout.length > 0 ? askAboutLine(askAbout.map(({ who }) => who)) : '',
       };
     });
   });
