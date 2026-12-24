@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { STORAGE_ENGINE, type MetaEntry } from '../core/data/storage-engine';
 import { newPersonDetails, type Person } from '../core/models/person';
 import { today } from '../core/utils/day.util';
+import { GroupsService } from '../groups/groups.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PeopleService } from '../people/people.service';
 import { JournalService } from './journal.service';
@@ -24,6 +25,8 @@ const storage = {
     return Promise.resolve();
   },
   putPerson: saved,
+  putGroup: saved,
+  deleteGroup: saved,
   putRelationship: saved,
   putThread: saved,
   deleteThread: saved,
@@ -89,6 +92,80 @@ describe('journal pages', () => {
     expect(journal.history(sam.id)).toMatchObject([{ note: 'Good talk', day: today() }]);
     expect(journal.openThreads(sam.id)).toMatchObject([{ title: 'New job' }]);
     expect(nav.navigateBack).toHaveBeenCalledWith(['/tabs/people', sam.id]);
+  });
+
+  describe('from a group', () => {
+    let groups: GroupsService;
+    let kim: Person;
+    let groupId: string;
+
+    beforeEach(async () => {
+      groups = TestBed.inject(GroupsService);
+      kim = await people.add(newPersonDetails('Kim', 'keepInTouch'));
+      groupId = (
+        await groups.add({
+          name: 'Sam and Kim',
+          memberIds: [sam.id, kim.id],
+          rhythmDays: 14,
+          catchUpWith: 'anyone',
+          paused: false,
+        })
+      ).id;
+    });
+
+    it('follows up on the group as a whole, or on one of them', async () => {
+      const page = await open(LogPage, { group: groupId });
+      page.addThread();
+      page.changeThread(0, { title: 'Moving house' });
+      page.addThread();
+      page.changeThread(1, { title: 'Surgery' });
+      expect(page.threads().map((thread) => page.aboutId(thread))).toEqual([groupId, groupId]);
+      page.setAbout(1, kim.id);
+      await page.save();
+      expect(journal.openThreads(groupId)).toMatchObject([{ title: 'Moving house', personId: '' }]);
+      expect(journal.openThreads(kim.id)).toMatchObject([{ title: 'Surgery' }]);
+      expect(journal.openThreads(kim.id)[0]).not.toHaveProperty('groupId');
+    });
+
+    it('starts with a person once someone in it is left out', async () => {
+      const page = await open(LogPage, { group: groupId });
+      page.personIds.set([kim.id]);
+      page.addThread();
+      expect(page.threads()).toMatchObject([{ personId: kim.id }]);
+      expect(page.threads()[0]).not.toHaveProperty('groupId');
+      page.setAbout(0, groupId);
+      expect(page.threads()).toMatchObject([{ personId: '', groupId }]);
+    });
+
+    it('keeps the group in a draft, and asks again if it is gone', async () => {
+      const first = await open(LogPage, { person: sam.id });
+      first.addThread();
+      first.setAbout(0, groupId);
+      first.changeThread(0, { title: 'Moving house' });
+      first.ionViewWillLeave();
+      const second = await open(LogPage, { person: sam.id });
+      expect([second.aboutId(second.threads()[0]), second.canSave()]).toEqual([groupId, true]);
+
+      await groups.remove(groupId);
+      expect(second.canSave()).toBe(false);
+      const third = await open(LogPage, { person: sam.id });
+      expect(third.threads()).toMatchObject([{ title: 'Moving house', personId: '' }]);
+      expect([third.aboutId(third.threads()[0]), third.canSave()]).toEqual(['', false]);
+    });
+
+    it("doesn't suggest what is already followed for the group", async () => {
+      claude.readNote.mockResolvedValue(
+        '{"news":[{"person":"Person1","what":"Moving house","day":null}],"myPromises":[],"people":[]}'
+      );
+      const page = await open(LogPage, { group: groupId });
+      page.note.set('Sam says they are moving house.');
+      await page.suggest();
+      expect(page.suggested()?.suggestions).toHaveLength(1);
+      page.addThread();
+      page.changeThread(0, { title: 'Moving house' });
+      await page.suggest();
+      expect(page.suggested()?.suggestions).toEqual([]);
+    });
   });
 
   it('brings back an unfinished note, until it is saved', async () => {

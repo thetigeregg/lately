@@ -82,6 +82,7 @@ A thread is something ongoing in the life of a person or a group: a new job, a s
 - Records who, how (call, message on any platform, or visit), when, and an optional note.
 - One free-form note, typed or dictated with the iPhone keyboard. Not a form.
 - While writing or afterward, I can add threads and people from the note in a tap or two, with an optional date.
+- Those threads can be about a group or a person. Logging from a group starts them with the group while everyone in it is selected.
 - Can be logged with no note at all, and backdated.
 - Calls and visits reset the clock. For messages, I choose between a real catch-up (resets) and a quick hello (doesn't).
 - The original note is always kept.
